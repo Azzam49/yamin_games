@@ -1,12 +1,13 @@
 // node barnyard-football/test.js                  rules, pumpkin, surprises, computers. Under a minute.
-// node barnyard-football/test.js balance [n]       n matches (default 700) for each team size: animals and sides must be even
+// node barnyard-football/test.js balance [n] [sizes] [level]   n matches (default 700) for each team size, such as 1,2: animals and sides must be even
+// node barnyard-football/test.js same <folder>     the default game, step by step, against another copy of barnyard-football (an older version)
 // node barnyard-football/test.js browser [part]    real Chrome with phones, one browser at a time. Parts: solo teams eight lost cup
-const assert = require('assert'), { spawn } = require('child_process');
+const assert = require('assert'), path = require('path'), { spawn } = require('child_process');
 const R = require('./rules.js'), AI = require('./ai.js'), { rng } = require('../shared/core.js'), K = R.KINDS;
 const NONE = { x: 0, y: 0, hold: false, tap: false, tackle: false }, [mode, a1, a2, a3] = process.argv.slice(2);
 const roster = (n, m = n, kind = 'sheep') => [...Array(n).fill(0), ...Array(m).fill(1)].map((team, i) => ({ team, kind: Array.isArray(kind) ? kind[i % kind.length] : kind }));
 /** A whole match between computers. levels: one for each animal. each(s) sees every step. */
-const match = ({ who, levels, seed, surprises = true, seconds = 180, each }) => { const r = rng(seed), s = R.create({ roster: who, surprises, seconds, random: r }), think = AI.brain(r); while (s.phase !== 'over') { assert(s.t < 1200, 'a match must end'); R.step(s, think(s, levels)); each?.(s); if (s.phase === 'after') R.resume(s); } return s; };
+const match = ({ who, levels, seed, surprises = true, seconds = 180, mods, each }) => { const r = rng(seed), s = R.create({ roster: who, surprises, seconds, mods, random: r }), think = AI.brain(r); while (s.phase !== 'over') { assert(s.t < 1200, 'a match must end'); R.step(s, think(s, levels)); each?.(s); if (s.phase === 'after') R.resume(s); } return s; };
 const still = (s, n, inputs = [], each) => { for (let i = 0; i < n; i++) { R.step(s, typeof inputs === 'function' ? inputs(i) : inputs); each?.(s); } };
 const begin = (who, opt = {}) => { const s = R.create({ roster: who, surprises: false, random: rng(3), ...opt }); still(s, 60); assert.equal(s.phase, 'play'); return s; };
 const place = (a, x, y, face = 0) => Object.assign(a, { x, y, vx: 0, vy: 0, face, state: 'run', rest: 0, safe: 0, deaf: 0 }), put = (s, x, y, vx = 0, vy = 0) => Object.assign(s.ball, { x, y, vx, vy, z: 0, vz: 0, holder: -1, ax: x, ay: y, still: 0, heat: 0, falling: false });
@@ -57,7 +58,21 @@ const rules = () => {
     for (const kind of ['rain', 'tractor', 'dog']) { const s = begin(roster(3)); R.announce(s, kind); assert.deepEqual(s.events.map((e) => e.type), ['announce']); still(s, 100, [], () => { assert(s.rain === 0 && (!s.tractor || Math.abs(s.tractor.y) > s.hh + 60) && (!s.dog || s.dog.state === 'wait')); }); still(s, 60 * 25, [], () => { if (s.phase === 'after') R.resume(s); }); assert(!s.now && !s.tractor && !s.dog && s.rain === 0, kind + ' ends'); }
     let n = 0; for (let i = 0; i < 6; i++) match({ who: roster(3), levels: Array(6).fill('medium'), seed: i, surprises: false, each: (s) => { n += s.events.filter((e) => e.type === 'announce').length; } }); assert.equal(n, 0, 'surprises off');
   }
-  console.log('rules: dribbling, kicking, aiming, tackling, fences, crowds, bursting, own goals, extra time, surprises');
+  { // the four of old have no trait at all; the new ones have one each
+    for (const k of R.CLASSIC) { const [a] = R.create({ roster: roster(1, 1, k) }).animals; assert(a.turn === 15 && !a.quick && !a.web && !a.back && !a.hop, k); }
+    const turned = (kind, n) => { const s = begin(roster(3, 3, kind)), [a] = s.animals; place(a, 0, 0); a.vx = a.speed; put(s, 500, 300); still(s, n, [{ ...NONE, x: -1 }]); return a.vx; }; assert(turned('cow', 10) > turned('sheep', 10) + 40, 'a cow turns slowly');
+    const wall = (kind) => { const s = begin(roster(1, 1, [kind, kind])); return s.animals[0].r; }; assert(wall('cow') > Math.max(...R.CLASSIC.map(wall)), 'and is the widest');
+    const slip = (kind) => { const s = begin(roster(3, 3, kind)), [a] = s.animals; s.now = { kind: 'rain', t: 5 }; s.rain = 1; place(a, 0, 0); a.vx = a.speed; put(s, 500, 300); still(s, 8, [{ ...NONE, y: 1 }]); return a.vx; }; assert(slip('duck') < slip('sheep') * 0.65, 'a duck does not slip');
+  }
+  { // a donkey kicks hardest behind itself, and does not turn round for it
+    const shoot = (kind, back) => { const s = begin(roster(3, 3, kind)), [a] = s.animals; s.animals.slice(1).forEach((o, i) => place(o, 550, -300 + i * 40)); place(a, 0, 250, 0); put(s, 50, 250); still(s, 3); let top = 0, face = 0; still(s, 50, (i) => [{ ...NONE, x: i < 34 ? 0 : back ? -1 : 1, tap: i === 0, hold: i < 40 }], () => { for (const e of s.events) if (e.type === 'kick') { top = e.speed; face = a.face; } }); return [top, face]; };
+    const [behind, face] = shoot('donkey', true), [ahead] = shoot('donkey', false); assert(behind > ahead * 1.2, `${behind} ${ahead}`); assert(Math.cos(face) > 0.5, 'still looking ahead'); assert(behind > shoot('goat', true)[0], 'harder than a goat'); assert(Math.abs(shoot('sheep', true)[0] - shoot('sheep', false)[0]) < 1);
+  }
+  { // a rabbit hops over the first tackle with its pumpkin, and is hit while it rests
+    const s = begin(roster(3, 3, 'rabbit')), a = s.animals[0], o = s.animals[3]; s.animals.forEach((p, i) => place(p, -550, -200 + i * 70)); const charge = () => { place(a, 0, 0); place(o, 150, 0, Math.PI); put(s, 102, 0); still(s, 2); o.safe = 0; assert.equal(s.ball.holder, 3); const seen = []; still(s, 30, (i) => [{ ...NONE, x: 1, tackle: i === 0 }], () => seen.push(...s.events.map((e) => e.type))); return seen; };
+    let seen = charge(); assert(seen.includes('hop') && !seen.includes('tumble') && s.ball.holder === 3, 'hops clear'); assert(o.hopRest > 10); seen = charge(); assert(seen.includes('tumble') && !seen.includes('hop'), 'needs a rest'); still(s, 60 * 14); assert.equal(o.hopRest, 0);
+  }
+  console.log('rules: dribbling, kicking, aiming, tackling, fences, crowds, bursting, own goals, extra time, surprises, traits');
 };
 
 /* ---------- whole matches ---------- */
@@ -74,17 +89,38 @@ const levels = () => { for (const n of [1, 2, 4]) for (const [a, b] of [['medium
 const mates = () => { for (const level of ['easy', 'medium', 'hard']) { const passes = [0, 0, 0, 0]; let near = 0, n = 0; for (let i = 0; i < 8; i++) { const r = rng(i + 1), who = roster(4), s = R.create({ roster: who, random: r }), one = AI.brain(r), two = AI.brain(r); while (s.phase !== 'over') { const x = one(s, who.map((_, k) => (k ? level : null))), y = two(s, who.map((_, k) => (k ? null : 'medium'))); assert.equal(x[0], null, 'never steers a person'); R.step(s, x.map((v, k) => v || y[k])); for (const e of s.events) if (e.type === 'kick' && e.kind === 'pass' && e.a > 0 && e.a < 4 && s.ball.passTo >= 0) passes[s.ball.passTo]++; if (s.phase === 'after') R.resume(s); if (s.phase === 'play') { n++; near += s.animals.filter((a) => a.team && Math.hypot(a.x - s.ball.x, a.y - s.ball.y) < 130).length; } } } const mean = passes.reduce((a, b) => a + b) / 4; assert(passes[0] > mean * 0.7, 'the person gets the pumpkin too'); assert(near / n < 2, 'not everybody chases the pumpkin'); console.log(`${level} teammates: ${passes[0]} passes to the person, ${(mean).toFixed(0)} on average; ${(near / n).toFixed(1)} of 4 near the pumpkin`); } };
 
 /* ---------- balance ---------- */
-const balance = (n, N, from, level) => {
-  const r = rng(from), X = [], Y = []; let left = 0; for (let i = 0; i < N; i++) { const who = roster(n, n).map((p) => ({ ...p, kind: K[Math.floor(r() * 4)] })), s = match({ who, levels: who.map(() => level), seed: from * 7919 + i }); X.push(K.map((k) => who.filter((p) => p.kind === k && !p.team).length - who.filter((p) => p.kind === k && p.team).length)); Y.push(s.score[0] > s.score[1] ? 0.5 : -0.5); left += s.score[0] > s.score[1]; }
-  let b = [0, 0, 0, 0]; for (let k = 0; k < 2500; k++) { const g = [0, 0, 0, 0]; X.forEach((x, i) => { const e = x.reduce((a, v, j) => a + v * b[j], 0) - Y[i]; x.forEach((v, j) => { g[j] += e * v; }); }); b = b.map((v, j) => v - (g[j] / N) * 0.3); const m = b.reduce((a, v) => a + v) / 4; b = b.map((v) => v - m); } // how much one of them changes the chance to win
-  console.log(`${n} against ${n}, ${level}, ${N} matches: Foxes win ${((left / N) * 100).toFixed(1)}%; ${K.map((k, i) => `${k} ${b[i] >= 0 ? '+' : ''}${(b[i] * 100).toFixed(1)}%`).join(', ')}`);
+/** N matches with random animals. Prints one line of JSON for balance() to add up. */
+const sample = (n, N, from, level, opt) => {
+  const r = rng(from), out = []; for (let i = 0; i < N; i++) { const who = roster(n).map((p) => ({ ...p, kind: K[Math.floor(r() * K.length)] })), s = match({ who, levels: who.map(() => level), seed: from * 7919 + i, ...JSON.parse(opt || '{}') }); out.push([...K.map((k) => who.filter((p) => p.kind === k && !p.team).length - who.filter((p) => p.kind === k && p.team).length), s.score[0], s.score[1]]); }
+  process.stdout.write(JSON.stringify(out) + '\n');
 };
+/** How much one of each animal changes the chance to win, and the goals. */
+const balance = async (N, sizes, level = 'medium', opt = '{}') => {
+  const cores = Math.max(2, require('os').cpus().length - 1), jobs = sizes.flatMap((n) => Array.from({ length: cores }, (_, c) => [n, c])), all = new Map(sizes.map((n) => [n, []])); let next = 0;
+  await Promise.all(Array.from({ length: cores }, async () => { while (next < jobs.length) { const [n, c] = jobs[next++]; all.get(n).push(...JSON.parse(await output(['sample', n, Math.ceil(N / cores), n * 100 + c + 1, level, opt]))); } }));
+  for (const n of sizes) {
+    const rows = all.get(n), fit = (y) => { const m = K.length, A = K.map((_, i) => K.map((_, j) => rows.reduce((q, x) => q + x[i] * x[j], 0) + 1)), v = K.map((_, i) => rows.reduce((q, x, k) => q + x[i] * y[k], 0)); for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let k = i; k < m; k++) A[j][k] -= f * A[i][k]; v[j] -= f * v[i]; } return v.map((x, i) => x / A[i][i]); };
+    const win = fit(rows.map((x) => (x.at(-2) > x.at(-1) ? 0.5 : -0.5))), goals = fit(rows.map((x) => x.at(-2) - x.at(-1))), left = rows.filter((x) => x.at(-2) > x.at(-1)).length, sign = (x, d) => (x >= 0 ? '+' : '') + x.toFixed(d);
+    console.log(`${n} against ${n}, ${level}, ${rows.length} matches (give or take ${(100 / Math.sqrt((rows.length * n) / 1)).toFixed(1)}%): Foxes win ${((left / rows.length) * 100).toFixed(1)}%; ${K.map((k, i) => `${k} ${sign(win[i] * 100, 1)}% (${sign(goals[i], 2)})`).join(', ')}`);
+  }
+};
+/** The default game must never change by accident: every step, compared with another copy of this folder, such as an older version. */
+const same = (dir, n) => {
+  const old = path.resolve(dir), games = [{ R, AI }, { R: require(old + '/rules.js'), AI: require(old + '/ai.js') }]; let steps = 0; n = +n;
+  for (let i = 0; i < 12; i++) {
+    const r = rng(i * 31 + n), who = roster(n).map((p) => ({ ...p, kind: R.CLASSIC[Math.floor(r() * 4)] })), level = ['easy', 'medium', 'hard'][i % 3], two = games.map((g) => { const q = rng(i + 1), s = g.R.create({ roster: who, random: q }); return { ...g, s, think: g.AI.brain(q) }; });
+    while (two[0].s.phase !== 'over') { for (const g of two) { g.R.step(g.s, g.think(g.s, who.map(() => level))); if (g.s.phase === 'after') g.R.resume(g.s); } steps++; const [x, y] = two.map(({ s }) => [s.phase, s.clock, ...s.score, s.ball.x, s.ball.y, s.ball.z, s.ball.damage, ...s.animals.flatMap((a) => [a.x, a.y, a.face, a.state, a.wind])].join()); assert.equal(x, y, `match ${i}, step ${steps}`); }
+  }
+  console.log(`${n} against ${n}: the same as ${dir} in all ${steps} steps of 12 matches`);
+};
+const output = (args) => new Promise((done, fail) => { let text = ''; const p = spawn(process.execPath, [__filename, ...args.map(String)], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', (d) => { text += d; }); p.on('exit', (c) => (c ? fail(new Error(args.join(' '))) : done(text))); });
 const parallel = (jobs) => Promise.all(jobs.map((args) => new Promise((done, fail) => spawn(process.execPath, [__filename, ...args.map(String)], { stdio: 'inherit' }).on('exit', (c) => (c ? fail(new Error(args.join(' '))) : done())))));
 
 module.exports = { match, roster };
 if (require.main === module) (async () => {
-  if (mode === 'balance' && a2) return balance(+a1, +a2, +a3 || 1, process.argv[6] || 'medium');
-  if (mode === 'balance') return parallel([1, 2, 3, 4].map((n) => ['balance', n, a1 || 700, n]));
+  if (mode === 'sample') return sample(+a1, +a2, +a3, ...process.argv.slice(6));
+  if (mode === 'balance') return balance(+a1 || 700, (a2 || '1,2,3,4').split(',').map(Number), a3, process.argv[6]);
+  if (mode === 'same') return a2 ? same(a1, a2) : parallel([1, 2, 3, 4].map((n) => ['same', a1, n]));
   if (mode === 'browser') return require('./test-browser.js')(a1);
   if (mode) return { rules, matches, levels, mates }[mode]();
   await parallel([['rules'], ['matches'], ['levels'], ['mates']]); console.log('All good. Also run: node barnyard-football/test.js browser');
