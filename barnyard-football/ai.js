@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const R = typeof module !== 'undefined' ? require('./rules.js') : root.Farm.rules;
-  const { hypot, sin, cos, atan2, abs, min, max, PI, exp } = Math, { clamp, turnTo, DRAG, WIND, DOG } = R;
+  const { hypot, sin, cos, atan2, abs, min, max, PI, exp } = Math, { clamp, turnTo, WIND, DOG } = R;
 
   /* react: seconds between decisions. aim: how far off kicks may go. eyes: how well they read the pumpkin's path. pace: how eagerly they run.
      tackle: chance per decision when it makes sense. press: distance kept from a dribbler. fuzz: misjudging choices */
@@ -18,7 +18,7 @@
     const late = a.state === 'tumble' ? a.left : a.state === 'slide' ? a.left * 0.7 : 0, far = a.r + b.r + 4;
     if (b.falling) return { t: max(0.5, hypot(b.x - a.x, b.y - a.y) / a.speed) + late, x: b.x, y: b.y };
     if (b.holder !== -1) { const d = hypot(b.x - a.x, b.y - a.y), t = max(0, d - far) / a.speed, k = min(0.45, t) * eyes; return { t: t + late, x: b.x + b.vx * k, y: b.y + b.vy * k }; }
-    for (let t = 0; t < 2.6; t += 0.08) { const k = ((1 - exp(-DRAG * t)) / DRAG) * eyes, x = clamp(b.x + b.vx * k, -s.hw + 20, s.hw - 20), y = clamp(b.y + b.vy * k, -s.hh + 20, s.hh - 20); if (hypot(x - a.x, y - a.y) - far <= a.speed * max(0, t - late)) return { t, x, y }; }
+    for (let t = 0; t < 2.6; t += 0.08) { const k = ((1 - exp(-s.drag * t)) / s.drag) * eyes, x = clamp(b.x + b.vx * k, -s.hw + 20, s.hw - 20), y = clamp(b.y + b.vy * k, -s.hh + 20, s.hh - 20); if (hypot(x - a.x, y - a.y) - far <= a.speed * max(0, t - late)) return { t, x, y }; }
     return { t: 2.6 + hypot(b.x - a.x, b.y - a.y) / a.speed, x: b.x, y: b.y };
   };
   /** How clear is the way from one place to another? 0 blocked, 1 free. */
@@ -26,6 +26,14 @@
     const dx = x1 - x0, dy = y1 - y0, l = hypot(dx, dy) || 1; let clear = 1;
     for (const o of foes) { if (o.state === 'tumble') continue; const k = ((o.x - x0) * dx + (o.y - y0) * dy) / l; if (k < 8 || k > l + 10) continue; const side = abs((o.x - x0) * dy - (o.y - y0) * dx) / l - o.r - 12; clear = min(clear, clamp(side / (14 + k * wide), 0, 1)); }
     return clear;
+  };
+  /** What stands in the way besides opponents: trees, molehills, ducklings. */
+  const NOTHING = [], things = (s) => { if (!s.trees.length && !s.moles && !s.ducks) return NOTHING; return [...s.trees, ...(s.moles || NOTHING).filter((o) => o.up > 0.2), ...(s.ducks || NOTHING)]; };
+  /** The way to a place, past anything that stands in between. */
+  const past = (a, x, y, list) => {
+    const dx = x - a.x, dy = y - a.y, l = hypot(dx, dy); if (l < 8) return [x, y]; let first = null, at = min(l, 190);
+    for (const o of list) { const k = ((o.x - a.x) * dx + (o.y - a.y) * dy) / l; if (k < 4 || k > at) continue; const side = ((o.x - a.x) * dy - (o.y - a.y) * dx) / l; if (abs(side) < o.r + a.r + 5) { first = { o, side }; at = k; } }
+    if (!first) return [x, y]; const { o, side } = first, k = (side >= 0 ? -1 : 1) * (o.r + a.r + 16); return [o.x + (dy / l) * k, o.y - (dx / l) * k];
   };
   const openness = (x, y, foes) => { let d = 260; for (const o of foes) d = min(d, hypot(o.x - x, o.y - y)); return clamp((d - 40) / 220, 0, 1); };
 
@@ -55,24 +63,25 @@
 
     /** The one with the pumpkin: shoot, pass or run? */
     const decide = (s, a, m, L, mates, foes, levels, b) => {
-      if (s.hot) return X.rid(s, a, m, L, mates, foes, b, random); const sg = a.team ? -1 : 1, gx = sg * s.hw, near = min(...foes.map((o) => (o.state === 'tumble' ? 400 : hypot(o.x - b.x, o.y - b.y)))), off = () => (random() + random() - 1) * L.aim, blur = () => (random() - 0.5) * 2 * L.fuzz, guard = s.geese.find((g) => g.team !== a.team && g.out > 0.5);
+      if (s.hot) return X.rid(s, a, m, L, mates, foes, b, random); const sg = a.team ? -1 : 1, gx = sg * s.hw, near = min(...foes.map((o) => (o.state === 'tumble' ? 400 : hypot(o.x - b.x, o.y - b.y)))), off = () => (random() + random() - 1) * L.aim, blur = () => (random() - 0.5) * 2 * L.fuzz, guard = s.geese.find((g) => g.team !== a.team && g.out > 0.5), other = things(s), all = other.length ? [...foes, ...other] : foes;
       const chance = (x, y, list) => { let best = { v: 0, y: 0 }; const d0 = abs(gx - x); for (const k of [-0.72, -0.36, 0, 0.36, 0.72]) { const ty = k * s.gh, d = hypot(gx - x, ty - y), v = lane(x, y, gx, ty, list, 0.09) * (guard ? clamp(abs(ty - guard.y - (guard.tired > 0 ? 40 : 0)) / 70, 0.1, 1) : 1) * clamp(1.22 - d / (690 * s.size), 0, 1) * clamp((d0 + 40) / d, 0, 1); if (v > best.v) best = { v, y: ty }; } return best; };
-      const shot = chance(b.x, b.y, foes), far = hypot(gx - b.x, shot.y - b.y);
+      const shot = chance(b.x, b.y, all), far = hypot(gx - b.x, shot.y - b.y);
       if (shot.v + blur() > (near < 110 ? 0.22 : 0.33) && shot.v > 0.08) { m.kick = { p: clamp(0.4 + far / (820 * s.size), 0.45, 1), x: gx, y: shot.y, off: off(), t: 0 }; return; }
       const u = b.x * sg; let pass = null, best = 0;
       for (const o of mates) {
         const d = hypot(o.x - b.x, o.y - b.y); if (o.state === 'tumble' || (s.balls.length > 1 && R.held(s, o)) || d < 105 || d > 760 * s.size) continue;
-        const x = o.x + o.vx * 0.3, y = o.y + o.vy * 0.3, v = lane(b.x, b.y, x, y, foes) * (0.3 + 0.34 * openness(x, y, foes) + 0.42 * clamp((x * sg - u) / s.hw, -0.9, 0.7) + 0.45 * chance(x, y, foes).v) + (levels[o.i] ? 0 : 0.07) + blur() * 0.5; if (v > best) { best = v; pass = o; }
+        const x = o.x + o.vx * 0.3, y = o.y + o.vy * 0.3, v = lane(b.x, b.y, x, y, all) * (0.3 + 0.34 * openness(x, y, foes) + 0.42 * clamp((x * sg - u) / s.hw, -0.9, 0.7) + 0.45 * chance(x, y, foes).v) + (levels[o.i] ? 0 : 0.07) + blur() * 0.5; if (v > best) { best = v; pass = o; }
       }
       const run = 0.47 + 0.16 * clamp((near - 100) / 160, -1, 1) - 0.12 * clamp((m.held - 1.4) / 2, 0, 1);
       if (pass && best > run) { m.kick = { p: 0.05, to: pass.i, off: off() * 0.8, t: 0 }; return; }
       if (near < 85 && u < -s.hw * 0.5 && random() < 0.35) m.kick = { p: 0.75, x: b.x + sg * 400, y: b.y + (b.y > 0 ? 300 : -300), off: off(), t: 0 }; // clear it, far from the own goal
     };
     const dribble = (s, a, m, L, foes) => {
-      const sg = a.team ? -1 : 1, goal = atan2(clamp(a.y, -s.gh * 0.6, s.gh * 0.6) - a.y, sg * (s.hw + 30) - a.x); let best = -9, way = goal;
+      const sg = a.team ? -1 : 1, goal = atan2(clamp(a.y, -s.gh * 0.6, s.gh * 0.6) - a.y, sg * (s.hw + 30) - a.x), other = things(s); let best = -9, way = goal;
       for (let k = -5; k <= 5; k++) {
         const w = goal + k * 0.36, x = a.x + cos(w) * 115, y = a.y + sin(w) * 115; let v = cos(k * 0.36) - abs(turnTo(m.way ?? goal, w)) * 0.16;
         for (const o of foes) if (o.state !== 'tumble') { const d = min(hypot(o.x + o.vx * 0.22 - x, o.y + o.vy * 0.22 - y), hypot(o.x - (a.x + x) / 2, o.y - (a.y + y) / 2) + 25); v -= max(0, 1 - d / (o.turn < 10 ? 160 : 135)) * 1.5 * L.dodge; } // a wide berth round a cow
+        for (const o of other) v -= max(0, 1 - min(hypot(o.x - x, o.y - y), hypot(o.x - (a.x + x) / 2, o.y - (a.y + y) / 2)) / (o.r + a.r + 34)) * 2 * L.dodge;
         if (abs(y) > s.hh - 45) v -= 0.6; if (abs(x) > s.hw - 45 && abs(y) > s.gh - 10) v -= 0.8; if (v > best) { best = v; way = w; }
       }
       return (m.way = way);
@@ -88,14 +97,16 @@
     const one = (s, a, levels, dt) => {
       const L = LEVELS[levels[a.i]], m = memory[a.i] || (memory[a.i] = { think: random() * 0.3, x: a.x, y: a.y, held: 0 }), out = { x: 0, y: 0, hold: false, tap: false, tackle: false }, sg = a.team ? -1 : 1, p = plans[a.team], job = p.jobs.get(a.i) || { job: 'open', lane: 0 }, b = R.held(s, a) || s.balls[job.ball || 0], mine = b.holder === a.i;
       const mates = s.animals.filter((o) => o.team === a.team && o !== a), foes = s.animals.filter((o) => o.team !== a.team); m.think -= dt; const now = m.think <= 0; if (now) m.think = L.react * (0.7 + random() * 0.6);
-      const go = (x, y, pace = L.pace, stop = 55) => { const d = hypot(x - a.x, y - a.y), k = pace * clamp(d / stop, 0, 1); if (d > 6) { out.x = ((x - a.x) / d) * k; out.y = ((y - a.y) / d) * k; } };
+      const other = things(s), go = (x, y, pace = L.pace, stop = 55) => {
+        if (other.length && job.job !== 'ball' && s.trees.length) { const o = s.apples.find((o) => o.z < 200 && hypot(o.x - a.x, o.y - a.y) < 60 + 80 * L.eyes); if (o) { x = o.x; y = o.y; stop = 20; } } // an apple on the way
+        if (other.length) { const q = past(a, x, y, other); if (q[0] !== x || q[1] !== y) { [x, y] = q; stop = 10; } } const d = hypot(x - a.x, y - a.y), k = pace * clamp(d / stop, 0, 1); if (d > 6) { out.x = ((x - a.x) / d) * k; out.y = ((y - a.y) / d) * k; } };
       if (s.phase === 'goal') { if (s.last && s.last.team === a.team) { const w = s.t * 5 + a.i; out.x = cos(w) * 0.7; out.y = sin(w) * 0.7; } return out; }
       if (s.phase !== 'play') { m.kick = null; m.held = 0; m.x = a.x; m.y = a.y; m.way = undefined; return out; }
       if (mine) {
-        m.held += dt; if (m.held < 0.06 + L.wait * (0.6 + m.think)) m.kick = null; else if (now && !m.kick) decide(s, a, m, L, mates, foes, levels, b);
+        m.held += dt; if (m.held < 0.06 + L.wait * (L.eyes === 1 && s.balls.length > foes.length ? 2 : 1) * (0.6 + m.think)) m.kick = null; else if (now && !m.kick) decide(s, a, m, L, mates, foes, levels, b);
         if (m.kick) {
           const k = m.kick, to = k.to >= 0 ? s.animals[k.to] : null, x = to ? to.x + to.vx * 0.3 : k.x, y = to ? to.y + to.vy * 0.3 : k.y, w = atan2(y - b.y, x - b.x) + k.off;
-          if (a.back && !to) { // a donkey turns its back on the goal first, if nobody is in the way
+          if (a.back && !to && s.balls.length < 2) { // a donkey turns its back on the goal first, if nobody is in the way
             if (k.back === undefined) k.back = cos(turnTo(a.face, w)) > -0.2 && !foes.some((o) => o.state !== 'tumble' && hypot(o.x - a.x, o.y - a.y) < 125) && random() < 0.35 + L.eyes * 0.6 ? 0.17 : 0;
             if (k.back > 0) { k.back -= dt; out.x = -cos(w); out.y = -sin(w); return out; }
           }
@@ -111,7 +122,7 @@
       const shooting = b.shot > 0 && b.vx * sg < -100, danger = theirs || shooting;
       if (job.job === 'ball') {
         const q = meet(s, a, L.eyes, b); let { x, y } = q; if (b.holder === -1 && !b.falling && q.t > 0.25) { x += sg * -8; }
-        if (theirs) { const gx = -sg * s.hw, d = hypot(gx - q.x, q.y) || 1, gap = min(60, q.t * 170); x += ((gx - q.x) / d) * gap; y += (-q.y / d) * gap; } // get between the pumpkin and the own goal first
+        if (theirs && !s.hot) { const gx = -sg * s.hw, d = hypot(gx - q.x, q.y) || 1, gap = min(60, q.t * 170); x += ((gx - q.x) / d) * gap; y += (-q.y / d) * gap; } // get between the pumpkin and the own goal first
         go(x, y, min(1, L.pace + 0.05), 18);
       } else if (job.job === 'back') {
         const gx = -sg * s.hw, dx = b.x - gx, d = hypot(dx, b.y) || 1, out0 = clamp(d * 0.36, 62, s.hw * 0.72), q = meet(s, a, L.eyes, b); let x = gx + (dx / d) * out0, y = clamp((b.y / d) * out0, -s.gh * 1.25, s.gh * 1.25);
@@ -137,6 +148,6 @@
     return think;
   };
 
-  const api = { LEVELS, brain, meet, lane, openness }, X = (typeof module !== 'undefined' ? require('./extras-ai.js') : root.Farm.extrasAi).make(api, R);
+  const api = { LEVELS, brain, meet, lane, openness, things, past }, X = (typeof module !== 'undefined' ? require('./extras-ai.js') : root.Farm.extrasAi).make(api, R);
   if (typeof module !== 'undefined') module.exports = api; else root.Farm = Object.assign(root.Farm || {}, { ai: api });
 })(typeof window === 'undefined' ? globalThis : window);

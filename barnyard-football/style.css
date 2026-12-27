@@ -4,11 +4,15 @@
 .yard h2{font-size:calc(var(--u)*4.4);color:#fff6e2;text-shadow:0 .05em 0 #6b3a1c,0 .09em .12em rgb(60 30 10/.5);text-align:center}
 .yard .sub{margin:0;font-weight:800;font-size:calc(var(--u)*1.9);color:#3d2216;background:rgb(255 241 214/.9);padding:.25em 1.1em;border-radius:99px}
 .yard .bar{width:min(60%,calc(var(--u)*46));height:calc(var(--u)*.9);border-radius:99px;background:rgb(61 34 22/.35);overflow:hidden}.yard .bar i{display:block;height:100%;border-radius:99px;background:var(--honey);transform-origin:0 50%}
+.today{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.5em;margin:0;padding:0;list-style:none}.today li{padding:.3em 1em;border-radius:99px;background:#57863a;color:#fff6e2;font-weight:800;box-shadow:0 .15em 0 rgb(40 60 20/.6)}
+.today .rule{display:flex;align-items:center;gap:.6em;padding:.15em 1.1em .15em .5em;background:var(--paper);color:var(--ink);box-shadow:0 0 0 .18em var(--honey),0 .25em .3em rgb(40 30 10/.4)}.today .rule canvas{width:2.6em!important;height:2.6em!important}.today .rule span{display:grid;line-height:1.15}.today .rule b{font:400 1.1em/1.1 var(--display)}
+.sprout{flex:none;width:1.2em;height:1.2em;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21v-9' stroke='%234f8a35' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M12 12C5 13 3 8 3 5c5 0 9 2 9 7zM12 10c0-4 3-7 9-7 0 5-3 8-9 7z' fill='%236fae47'/%3E%3C/svg%3E")}
 .sides{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:calc(var(--u)*2);width:min(100%,calc(var(--u)*92))}
 .vs{font:400 calc(var(--u)*4)/1 var(--display);color:#fff6e2;text-shadow:0 .05em 0 #6b3a1c}
 .side-card{align-self:stretch;display:flex;flex-direction:column;gap:calc(var(--u)*.8);padding:calc(var(--u)*1.2);border-radius:calc(var(--u)*2);background:var(--paper);color:var(--ink);box-shadow:var(--lift)}
 .side-card.t0{border:calc(var(--u)*.8) solid #f5801f}
 .side-card.t1{border:calc(var(--u)*.8) solid transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,repeating-linear-gradient(135deg,#231d1f 0 calc(var(--u)*1.1),#fffdf5 calc(var(--u)*1.1) calc(var(--u)*2.2)) border-box}
+.side-card.solo{grid-column:1/-1;width:min(100%,calc(var(--u)*72));justify-self:center;border:calc(var(--u)*.8) solid var(--honey)}.side-card.solo header{justify-content:center}.side-card.solo .mates{grid-template-columns:1fr 1fr}
 .side-card header{display:flex;align-items:center;gap:.6em}.side-card header b{font:400 1.75em/1 var(--display)}.side-card header small{margin-left:auto;font-weight:800;color:var(--ink-soft)}
 .side-card canvas{flex:none;width:calc(var(--u)*var(--s,6.4))!important;height:calc(var(--u)*var(--s,6.4))!important}
 .mates{list-style:none;margin:0;padding:0;display:grid;gap:calc(var(--u)*.6)}
@@ -30,4 +34,7 @@
   .lobby .slots{gap:.4em .55em}.lobby .slots li{min-height:2.7em;padding-block:.25em}.lobby .slots .token,.lobby .hole{width:1.9em;height:1.9em}
   .lobby .dials{font-size:.82em;gap:.7em 1.5em}
 }
-.yard:has(.mates li:nth-child(4)){--u:min(.9vw,1.52vh)}
+.yard:has(.side-card:not(.solo) .mates li:nth-child(4)){--u:min(.9vw,1.52vh)}
+/* few changes with many choices each: one below the other, over the whole width */
+.mods .mod-lists{grid-template-columns:minmax(0,1fr)}
+@media (min-width:821px){.mods .extras>div{grid-template-columns:repeat(3,1fr)}}

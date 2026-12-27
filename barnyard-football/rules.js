@@ -12,10 +12,10 @@
     pig: { name: 'Pig', line: 'Heavy, hard to stop', speed: 328, grip: 9.9, mass: 1.4, kick: 0.98, r: 31, cool: 2.2, bars: [2, 3, 5] },
     chicken: { name: 'Chicken', line: 'Fast but light', speed: 351, grip: 13, mass: 0.78, kick: 0.93, r: 26, cool: 2, bars: [5, 2, 1] },
     goat: { name: 'Goat', line: 'Kicks the hardest', speed: 336, grip: 10.6, mass: 1.02, kick: 1.15, r: 29, cool: 2.3, bars: [3, 5, 3] },
-    cow: { name: 'Cow', line: 'Big wall, slow to turn', speed: 332, grip: 8.4, mass: 1.5, kick: 1.05, r: 34, cool: 2.4, turn: 7.5, bars: [2, 4, 5] },
+    cow: { name: 'Cow', line: 'Big wall, slow to turn', speed: 340, grip: 8.8, mass: 1.28, kick: 1.04, r: 32.5, cool: 2.4, turn: 7.5, bars: [2, 4, 5] },
     duck: { name: 'Duck', line: 'Never slips', speed: 344, grip: 11.8, mass: 0.92, kick: 0.94, r: 27, cool: 2.1, web: true, bars: [4, 2, 2] },
     donkey: { name: 'Donkey', line: 'Kicks hardest backwards', speed: 338, grip: 10.8, mass: 1.12, kick: 1, r: 30, cool: 2.3, back: true, bars: [3, 4, 4] },
-    rabbit: { name: 'Rabbit', line: 'Hops over a tackle, then rests', speed: 326, grip: 11.2, mass: 0.78, kick: 0.95, r: 26, cool: 2.2, quick: 1.3, hop: 14, bars: [3, 2, 1] },
+    rabbit: { name: 'Rabbit', line: 'Hops over a tackle, then rests', speed: 332, grip: 11.2, mass: 1, kick: 0.9, r: 26, cool: 2.2, quick: 1.2, hop: 26, bars: [3, 2, 2] },
   };
   const KINDS = Object.keys(ANIMALS), CLASSIC = KINDS.slice(0, 4), DOG = -2, DRAG = 0.78, BALL = 19, WIND = 0.6, ALONE = 0.2, SIZE = { 1: 0.76, 2: 0.86, 3: 0.94, 4: 1 };
   const GOAL = { 1: 60, 2: 76, 3: 90, 4: 98 }, RIPE = 1, TACKLE = { time: 0.21, speed: 740 };
@@ -24,9 +24,9 @@
   const create = ({ roster, seconds = 180, surprises = true, random = Math.random, mods = null }) => {
     const n = max(...[0, 1].map((t) => roster.filter((p) => p.team === t).length)), size = SIZE[clamp(n, 1, 4)];
     const s = {
-      mode: 'classic', timed: true, hot: false, round: false, shoot: null, balls: [], size, hw: 665 * size, hh: 379 * size, gh: GOAL[clamp(n, 1, 4)], brittle: [0, 2, 1.5, 1.15, 1][clamp(n, 1, 4)], corner: 135 * size, full: [665 * size, 379 * size], random, t: 0, clock: seconds, seconds, golden: 0, phase: 'ready', wait: 0, score: [0, 0], flip: false,
-      surprises, next: 24 + random() * 14, deck: [], now: null, rain: 0, tractor: null, dog: null, geese: [0, 1].map((team) => ({ team, x: 0, y: 0, vy: 0, py: 0, peck: 0, tired: 0, r: 23, called: n < 3, alone: 0, out: n < 3 ? 1 : 0 })), events: [], goals: [],
-      animals: roster.map(({ team, kind }, i) => ({ i, team, kind, turn: 15, quick: 0, web: false, back: false, hop: 0, hopRest: 0, air: 0, buck: 0, ...ANIMALS[kind], x: 0, y: 0, vx: 0, vy: 0, face: team ? PI : 0, state: 'run', left: 0, dir: 0, rest: 0, safe: 0, deaf: 0, wind: -1, want: 0, wantFor: 0, run: 0, mud: 0, spin: 0, swing: 0, goals: 0, assists: 0, saves: 0, tackles: 0, own: 0 })),
+      mode: 'classic', timed: true, hot: false, round: false, shoot: null, balls: [], trees: [], drag: DRAG, rub: 22, grip: 1, web: 1, spring: 0.78, rubber: 0, ballR: BALL, night: false, size, hw: 665 * size, hh: 379 * size, gh: GOAL[clamp(n, 1, 4)], brittle: [0, 2, 1.5, 1.15, 1][clamp(n, 1, 4)], corner: 135 * size, full: [665 * size, 379 * size], random, t: 0, clock: seconds, seconds, golden: 0, phase: 'ready', wait: 0, score: [0, 0], flip: false,
+      surprises, news: ['rain', 'tractor', 'dog'], next: 24 + random() * 14, gap: [32, 18], deck: [], now: null, rain: 0, tractor: null, dog: null, geese: [0, 1].map((team) => ({ team, x: 0, y: 0, vy: 0, py: 0, peck: 0, tired: 0, r: 23, called: n < 3, alone: 0, out: n < 3 ? 1 : 0 })), events: [], goals: [],
+      animals: roster.map(({ team, kind, help = false }, i) => ({ i, team, kind, help, zip: 0, turn: 15, quick: 0, web: false, back: false, hop: 0, hopRest: 0, air: 0, buck: 0, ...ANIMALS[kind], x: 0, y: 0, vx: 0, vy: 0, face: team ? PI : 0, state: 'run', left: 0, dir: 0, rest: 0, safe: 0, deaf: 0, wind: -1, want: 0, wantFor: 0, run: 0, mud: 0, spin: 0, swing: 0, goals: 0, assists: 0, saves: 0, tackles: 0, own: 0 })),
     };
     Object.defineProperty(s, 'ball', { get: () => s.balls[0], set: (b) => { s.balls[0] = b; } }); // most of the time there is just one
     if (mods) X.prepare(s, mods);
@@ -38,7 +38,7 @@
   const near = (s, a) => { if (s.balls.length < 2) return s.balls[0]; let best = held(s, a), far = 1e9; if (!best) for (const b of s.balls) { const d = hypot(b.x - a.x, b.y - a.y) + (b.falling ? 300 : 0); if (d < far) { far = d; best = b; } } return best; };
   const busy = (s, a, b) => s.balls.length > 1 && s.balls.some((o) => o !== b && o.holder === a.i); // nobody takes two
 
-  const freshBall = (s, x, y) => ({ x, y, z: 0, vx: 0, vy: 0, vz: 0, r: BALL, holder: -1, secure: 0, contest: 0, damage: 0, ripeFor: 0, by: -1, prev: -1, prevAt: -99, shot: 0, shotBy: -1, passTo: -1, odd: s.random() * TAU, falling: false, inside: false, m: [1, 0, 0, 0, 0.34, -0.94, 0, 0.94, 0.34], ax: x, ay: y, still: 0, heat: 0 });
+  const freshBall = (s, x, y) => ({ x, y, z: 0, vx: 0, vy: 0, vz: 0, r: s.ballR, holder: -1, secure: 0, contest: 0, damage: 0, ripeFor: 0, by: -1, prev: -1, prevAt: -99, shot: 0, shotBy: -1, passTo: -1, odd: s.random() * TAU, falling: false, inside: false, m: [1, 0, 0, 0, 0.34, -0.94, 0, 0.94, 0.34], ax: x, ay: y, still: 0, heat: 0 });
 
   /* where everybody starts: [forward, sideways], from the middle line back to the own goal */
   const LINES = { 1: [[0.2, 0]], 2: [[0.2, -0.06], [0.55, 0.12]], 3: [[0.2, 0], [0.42, -0.5], [0.7, 0.18]], 4: [[0.2, 0], [0.4, -0.56], [0.4, 0.56], [0.76, 0]] };
@@ -88,17 +88,17 @@
   const aim = (s, a, dir, p) => {
     const b = near(s, a), sg = a.team ? -1 : 1, gx = sg * s.hw, dx = gx - b.x, far = hypot(dx, b.y), strong = a.back ? a.kick * (0.92 + 0.3 * (1 - cos(turnTo(a.face, dir))) / 2) : a.kick; if (s.round) return X.aimEach(s, a, b, dir, p, strong); let speed = (500 + 640 * p ** 0.85) * strong, kind = 'kick', to = -1;
     // a shot: roughly at the goal, and hard enough or close to it
-    const hitY = b.y + Math.tan(dir) * dx, ahead = cos(dir) * sg > 0.12, miss = abs(turnTo(dir, atan2(clamp(hitY, -s.gh + 26, s.gh - 26) - b.y, dx)));
+    const hitY = b.y + Math.tan(dir) * dx, ahead = cos(dir) * sg > 0.12, miss = abs(turnTo(dir, atan2(clamp(hitY, -s.gh + b.r + 7, s.gh - b.r - 7) - b.y, dx)));
     let mate = null, best = 0.24;
     for (const m of s.animals) {
       if (m === a || m.team !== a.team || m.state === 'tumble' || s.shoot || busy(s, m, b)) continue;
       const d = hypot(m.x - b.x, m.y - b.y), off = abs(turnTo(dir, atan2(m.y - b.y, m.x - b.x))); if (d < 70 || d > 860 * s.size || off > 0.62) continue;
       const v = 1 - off / 0.62 - abs(d - 260) / 2600; if (v > best) { best = v; mate = m; }
     }
-    const shot = ahead && miss < 0.34 && (p > 0.3 ? far < s.hw * 1.45 : far < 250 * s.size + 60 || (!mate && far < s.hw * 0.7));
-    if (shot) { dir += turnTo(dir, atan2(clamp(hitY, -s.gh + 26, s.gh - 26) - b.y, dx)) * 0.8; speed = max(speed, 760 * strong); kind = 'shot'; }
+    const shot = ahead && miss < (a.help ? 0.5 : 0.34) && (p > 0.3 ? far < s.hw * 1.45 : far < 250 * s.size + 60 || (!mate && far < s.hw * 0.7));
+    if (shot) { dir += turnTo(dir, atan2(clamp(hitY, -s.gh + b.r + 7, s.gh - b.r - 7) - b.y, dx)) * (a.help ? 0.95 : 0.8); speed = max(speed, 760 * strong); kind = 'shot'; }
     else if (mate && (p < 0.45 || best > 0.6)) {
-      const d = hypot(mate.x - b.x, mate.y - b.y), t = d / 560, x = mate.x + mate.vx * t * 0.7, y = mate.y + mate.vy * t * 0.7, need = clamp(DRAG * hypot(x - b.x, y - b.y) + 235, 380, 900);
+      const d = hypot(mate.x - b.x, mate.y - b.y), t = d / 560, x = mate.x + mate.vx * t * 0.7, y = mate.y + mate.vy * t * 0.7, need = clamp(s.drag * hypot(x - b.x, y - b.y) + 235, 380, 900);
       dir += turnTo(dir, atan2(y - b.y, x - b.x)) * (p < 0.45 ? 0.88 : 0.6); speed = p < 0.45 ? need : max(need, speed * 0.85); kind = 'pass'; to = mate.i;
     }
     return { dir, speed, kind, to };
@@ -114,7 +114,7 @@
 
   /* ----- one animal, one step ----- */
   const drive = (s, a, inp, dt) => {
-    a.rest -= dt; a.safe -= dt; a.deaf -= dt; a.wantFor -= dt; a.swing -= dt; a.mud = max(0, a.mud - dt / 9); a.left -= dt; a.air = max(0, a.air - dt); a.buck = max(0, a.buck - dt); a.hopRest = max(0, a.hopRest - dt);
+    a.rest -= dt; a.safe -= dt; a.deaf -= dt; a.wantFor -= dt; a.swing -= dt; a.mud = max(0, a.mud - dt / 9); a.left -= dt; a.air = max(0, a.air - dt); a.buck = max(0, a.buck - dt); a.hopRest = max(0, a.hopRest - dt); a.zip = max(0, a.zip - dt);
     const b = near(s, a), m = min(1, hypot(inp.x, inp.y)), way = m > 0.12 ? atan2(inp.y, inp.x) : null, playing = s.phase === 'play' || s.phase === 'goal';
     if (inp.tap) a.wind = 0;
     if (a.wind >= 0) { if (inp.hold) a.wind = min(1, a.wind + dt / WIND); else { a.want = a.wind; a.wantFor = 0.26; a.wind = -1; if (playing) a.swing = 0.22; } }
@@ -130,7 +130,7 @@
       if (a.state === 'charge' && a.left <= 0) { a.state = 'slide'; a.left = 0.52; a.mud = 1; if (b.holder === a.i) { loose(b); a.deaf = 0.3; } say(s, 'slide', { a: a.i }); }
     } else if (a.state === 'slide') { const k = exp(-3.3 * dt); a.vx = a.vx * k + inp.x * 160 * dt; a.vy = a.vy * k + inp.y * 160 * dt; if (a.left <= 0) a.state = 'run'; }
     if (a.state === 'run') {
-      const top = a.speed * (b.holder === a.i ? 0.91 : 1) * (a.wind > 0.15 ? 0.84 : 1), ease = 1 - exp(-a.grip * (a.quick && hypot(a.vx, a.vy) < top * 0.5 ? a.quick : 1) * (a.web ? 1 : s.rain > 0.3 ? 0.4 : 1) * dt);
+      const top = a.speed * (b.holder === a.i ? 0.91 : 1) * (a.wind > 0.15 ? 0.84 : 1) * (a.zip > 0 ? 1.22 : 1), ease = 1 - exp(-a.grip * (a.quick && hypot(a.vx, a.vy) < top * 0.5 ? a.quick : 1) * (a.web ? s.web : s.rain > 0.3 ? 0.4 : s.grip) * dt);
       a.vx += (inp.x * top - a.vx) * ease; a.vy += (inp.y * top - a.vy) * ease;
       if (way !== null) a.face += turnTo(a.face, way) * (1 - exp(-(a.back && a.wind >= 0 && b.holder === a.i ? 0.8 : a.turn) * dt)); // a donkey keeps looking ahead while it gets ready to kick
       if (inp.tackle && a.rest <= 0 && playing) {
@@ -145,10 +145,10 @@
       }
     }
     a.x += a.vx * dt; a.y += a.vy * dt; a.run += hypot(a.vx, a.vy) * dt * 0.045;
-    const hit = fence(s, a, a.r, a.state === 'run' ? 0 : 0.5); if (hit && a.state !== 'run' && hit.v > 200) say(s, 'thud', { a: a.i });
+    const hit = fence(s, a, a.r, a.state === 'run' ? s.rubber : 0.5); if (hit && a.state !== 'run' && hit.v > 200) say(s, 'thud', { a: a.i });
   };
   const tumble = (s, o, a) => {
-    const push = (a.mass / o.mass) ** 0.45, b = held(s, o); o.state = 'tumble'; o.left = 0.86 * clamp((a.mass / o.mass) ** 0.35, 0.78, 1.25); o.whirl = (s.random() < 0.5 ? -1 : 1) * 13; o.vx = cos(a.dir) * 430 * push; o.vy = sin(a.dir) * 430 * push; o.wind = -1; o.wantFor = 0; o.mud = max(o.mud, 0.5); a.tackles++;
+    const push = (a.mass / o.mass) ** 0.45, b = held(s, o); o.state = 'tumble'; o.left = 0.86 * clamp((a.mass / o.mass) ** 0.35, 0.78, 1.25) * (o.help ? 0.62 : 1); o.whirl = (s.random() < 0.5 ? -1 : 1) * 13; o.vx = cos(a.dir) * 430 * push; o.vy = sin(a.dir) * 430 * push; o.wind = -1; o.wantFor = 0; o.mud = max(o.mud, 0.5); a.tackles++;
     const had = !!b; if (had) { loose(b); o.deaf = 0.9; const side = a.dir + (s.random() - 0.5) * 1.2; b.vx = cos(side) * 210; b.vy = sin(side) * 210; b.vz = 200; touch(s, b, a); }
     say(s, 'tumble', { a: o.i, by: a.i, x: o.x, y: o.y, had });
   };
@@ -166,6 +166,7 @@
       const v = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (v < 0) { const k = v * 0.55; a.vx += nx * k * wa; a.vy += ny * k * wa; b.vx -= nx * k * wb; b.vy -= ny * k * wb; }
     }
     for (const a of animals) { fence(s, a, a.r, 0); for (const g of s.geese) { if (g.out < 0.7) continue; const dx = a.x - g.x, dy = a.y - g.y, d = hypot(dx, dy) || 1, over = a.r + g.r - d; if (over > 0) { a.x += (dx / d) * over; a.y += (dy / d) * over; } } }
+    if (s.trees.length || s.now) for (const a of animals) X.solid(s, a);
   };
 
   /* ----- the pumpkin, one step ----- */
@@ -184,14 +185,14 @@
     if (h) {
       let near = null, gap = 6;
       for (const o of animals) if (o.team !== h.team && free(o) && o.deaf <= 0 && !busy(s, o, b)) { const d = reach(o, b); if (d < gap) { gap = d; near = o; } }
-      if (near && b.secure <= 0) { b.contest += dt * (near.mass / h.mass) ** 0.4; if (b.contest > 0.36) { give(s, b, near); h = near; } } else b.contest = max(0, b.contest - dt * 2);
+      if (near && b.secure <= 0) { b.contest += dt * (near.mass / h.mass) ** 0.4; if (b.contest > (h.help ? 0.62 : 0.36)) { give(s, b, near); h = near; } } else b.contest = max(0, b.contest - dt * 2);
     }
     if (h) {
       const far = h.r + b.r - 2 + sin(h.run * 1.1) * 3.5 * min(1, hypot(h.vx, h.vy) / 200), tx = h.x + cos(h.face) * far, ty = h.y + sin(h.face) * far; let vx = (tx - b.x) * 17, vy = (ty - b.y) * 17; const v = hypot(vx, vy); if (v > 620) { vx *= 620 / v; vy *= 620 / v; }
       b.vx = h.vx + vx; b.vy = h.vy + vy; if (reach(h, b) > 46) { loose(b); h.deaf = 0.1; }
     } else if (b.holder === DOG) { const d = s.dog; b.vx = d.vx + (d.x + cos(d.face) * 40 - b.x) * 14; b.vy = d.vy + (d.y + sin(d.face) * 40 - b.y) * 14; }
     else {
-      const v = hypot(b.vx, b.vy), k = exp(-DRAG * (s.rain > 0.3 ? 0.62 : 1) * dt) * max(0, 1 - (22 * dt) / max(v, 1)); b.vx *= k; b.vy *= k;
+      const v = hypot(b.vx, b.vy), k = exp(-s.drag * (s.rain > 0.3 ? 0.62 : 1) * dt) * max(0, 1 - (s.rub * dt) / max(v, 1)); b.vx *= k; b.vy *= k;
       b.odd += v * dt * 0.0085; const bend = sin(b.odd) * v * (b.passTo >= 0 ? 0.12 : 0.22 + 0.3 * min(1, b.damage)) * dt; if (v > 1) { const nx = -b.vy / v, ny = b.vx / v; b.vx += nx * bend; b.vy += ny * bend; }
       const edge = 40; if (v < 260 && s.round) { if ((b.x / (s.hw - b.r - edge)) ** 2 + (b.y / (s.hh - b.r - edge)) ** 2 > 1) { const l = hypot(b.x, b.y) || 1; b.vx -= (b.x / l) * 230 * dt; b.vy -= (b.y / l) * 230 * dt; } } else if (v < 260) { if (s.hh - b.r - abs(b.y) < edge) b.vy -= sign(b.y) * 230 * dt; if (s.hw - b.r - abs(b.x) < edge && abs(b.y) > s.gh) b.vx -= sign(b.x) * 230 * dt; } // the ground is a little lower in the middle
     }
@@ -213,9 +214,10 @@
     const door = s.round ? X.doorway(s, b) : ''; if (door === 'in') return;
     if (!s.round && !s.hot && abs(b.x) > s.hw - b.r * 0.7 && abs(b.y) < s.gh) { if (b.holder !== DOG) return goal(s, b, b.x > 0 ? 0 : 1); b.x = sign(b.x) * (s.hw - b.r); }
     else if (s.round ? !door : s.hot || !(abs(b.x) > s.hw - b.r - 14 && abs(b.y) < s.gh - 4)) {
-      const hit = fence(s, b, b.r, 0.78);
+      const hit = fence(s, b, b.r, s.spring);
       if (hit && hit.v > 150) { say(s, 'bounce', { x: b.x + hit.nx * b.r, y: b.y + hit.ny * b.r, nx: hit.nx, ny: hit.ny, v: hit.v }); b.damage += (hit.v / 16000) * s.brittle; b.vz = min(170, hit.v * 0.25); if (!s.round && !s.hot && abs(hit.nx) > 0.9 && abs(b.y) < s.gh + 34) say(s, 'post', { x: b.x, y: b.y }); if (b.damage >= RIPE && !s.hot) return burst(s, b); }
     }
+    if ((s.trees.length || s.now) && b.z < 60) X.knock(s, b);
     roll(b, b.x - x0, b.y - y0);
     if (b.damage >= RIPE && !s.hot) { if (!b.ripeFor) say(s, 'ripe', {}); b.ripeFor += dt; if (b.ripeFor > (abs(b.x) < s.hw * 0.6 ? 9 : 14)) return burst(s, b); }
     // hardly moved for a while, in a crowd or a corner: it squirts out by itself
@@ -257,7 +259,7 @@
 
   /* ----- surprises ----- */
   const announce = (s, kind) => {
-    s.now = { kind, t: 0 };
+    s.now = { kind, t: 0 }; X.arrive(s, kind);
     if (kind === 'tractor') { const dir = s.random() < 0.5 ? 1 : -1; s.tractor = { x: (s.random() - 0.5) * s.hw * 0.5, y: -dir * (s.hh + 190), dir, v: 235, w: 50, l: 78, on: false }; }
     if (kind === 'dog') { const side = s.random() < 0.5 ? 1 : -1; s.dog = { x: (s.random() - 0.5) * s.hw * 0.6, y: side * (s.hh + 120), vx: 0, vy: 0, face: -side * PI / 2, state: 'wait', left: 0, run: 0, side, tx: 0, ty: 0 }; }
     say(s, 'announce', { kind });
@@ -265,17 +267,17 @@
   const surprise = (s, dt) => {
     if (!s.now) {
       if (!s.surprises || s.golden || (s.timed && s.clock < 14)) return; s.next -= dt;
-      if (s.next <= 0 && !s.ball.falling) { if (!s.deck.length) s.deck = ['rain', 'tractor', 'dog'].map((k) => [s.random(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); announce(s, s.deck.pop()); }
+      if (s.next <= 0 && !s.ball.falling) { if (!s.deck.length) s.deck = s.news.map((k) => [s.random(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); announce(s, s.deck.pop()); }
       return;
     }
-    const n = s.now; n.t += dt; const over = () => { s.now = null; s.next = 32 + s.random() * 18; };
+    const n = s.now; n.t += dt; const over = () => { s.now = null; s.next = s.gap[0] + s.random() * s.gap[1]; }; if (X.happen(s, n, dt)) over();
     if (n.kind === 'rain') { const on = n.t > 2 && n.t < 17; s.rain = clamp(s.rain + (on ? dt : -dt) / 1.6, 0, 1); if (n.t > 17 && s.rain === 0) { over(); say(s, 'dry', {}); } }
-    if (n.kind === 'tractor' && n.t > 2.2) {
+    if ((n.kind === 'tractor' || n.kind === 'hay') && n.t > 2.2) {
       const m = s.tractor; m.y += m.dir * m.v * dt;
       const push = (o, r, hit) => { const dx = o.x - m.x, dy = o.y - m.y, ox = m.w + r - abs(dx), oy = m.l + r - abs(dy); if (ox <= 0 || oy <= 0) return; const front = dy * m.dir > m.l * 0.5 && oy < ox + 30; hit(front, sign(dx) || 1, ox, oy); };
       for (const a of s.animals) push(a, a.r, (front, side, ox, oy) => { if (front) { a.y += m.dir * min(oy, 9); bump(s, a, side * 330, m.dir * 330); } else a.x += side * min(ox, 9); });
-      for (const b of s.balls) if (!b.falling && b.z < 60) push(b, b.r, (front, side, ox) => { if (b.holder >= 0) s.animals[b.holder].deaf = 0.3; loose(b); b.x += side * min(ox, 12); b.vx = side * 460; b.vy = m.dir * (front ? 240 : 60); b.vz = 160; b.shot = 0; b.passTo = -1; say(s, 'honk', { x: b.x, y: b.y }); });
-      if (abs(m.y) > s.hh + 230 && sign(m.y) === m.dir) { s.tractor = null; over(); }
+      for (const b of s.balls) if (!b.falling && b.z < 60) push(b, b.r, (front, side, ox) => { if (b.holder >= 0) s.animals[b.holder].deaf = 0.3; loose(b); b.x += side * min(ox, 12); b.vx = side * 460; b.vy = m.dir * (front ? 240 : 60); b.vz = 160; b.shot = 0; b.passTo = -1; say(s, 'honk', { x: b.x, y: b.y, hay: n.kind === 'hay' }); });
+      if (abs(m.y) > s.hh + 230 && sign(m.y) === m.dir) { if (m.again-- > 0) Object.assign(m, { dir: -m.dir, x: X.track(s) }); else { s.tractor = null; over(); } }
     }
     if (n.kind === 'dog' && n.t > 1.8) {
       const d = s.dog, b = s.balls.find((o) => o.holder === DOG) || s.balls.reduce((m, o) => (hypot(o.x - d.x, o.y - d.y) < hypot(m.x - d.x, m.y - d.y) ? o : m)); if (d.state === 'wait') d.state = 'in'; d.left -= dt; let tx = b.x, ty = b.y, v = 440;
@@ -312,7 +314,7 @@
     }
     surprise(s, dt); if (s.shoot && s.phase === 'play') inputs = X.allow(s, inputs);
     s.flip = !s.flip; const n = animals.length; for (let k = 0; k < n; k++) { const i = s.flip ? k : n - 1 - k; drive(s, animals[i], inputs[i] || NONE, dt); } // nobody profits from being first in the list
-    if (s.shoot && s.phase === 'play') X.limits(s); if (s.round) X.doors(s, dt);
+    if (s.shoot && s.phase === 'play') X.limits(s); if (s.round) X.doors(s, dt); if (s.trees.length) X.orchard(s, dt);
     bodies(s); geese(s, dt);
     if (s.phase === 'play') { for (const b of [...s.balls]) if (s.phase === 'play') pumpkin(s, b, dt); if (s.shoot && s.phase === 'play') X.judge(s, dt); }
     else if (s.phase === 'goal') { for (const c of s.balls) { c.vx *= exp(-3 * dt); c.vy *= exp(-3 * dt); const x0 = c.x, y0 = c.y; c.x += c.vx * dt; c.y += c.vy * dt; if (!c.inside && !c.gone) fence(s, c, c.r, 0.5); roll(c, c.x - x0, c.y - y0); } s.wait -= dt; if (s.wait <= 0) { s.phase = 'after'; } }
@@ -323,7 +325,7 @@
     if (s.golden || (s.timed && s.clock <= 0)) { if (s.score[0] !== s.score[1]) { s.phase = 'over'; say(s, 'over', {}); return; } } kickoff(s, 1 - s.last.team);
   };
 
-  const { make, FIVE } = typeof module !== 'undefined' ? require('./extras.js') : root.Farm.extras, X = make({ say, loose, freshBall, clamp, turnTo });
+  const { make, FIVE } = typeof module !== 'undefined' ? require('./extras.js') : root.Farm.extras, X = make({ say, loose, freshBall, clamp, turnTo, free, touch });
   const api = { ANIMALS, KINDS, CLASSIC, held, near, DOG, DRAG, WIND, BALL, create, step, resume, kickoff, aim, announce, burst, squirt, clamp, turnTo, extras: X };
   if (typeof module !== 'undefined') module.exports = api; else root.Farm = Object.assign(root.Farm || {}, { rules: api });
 })(typeof window === 'undefined' ? globalThis : window);

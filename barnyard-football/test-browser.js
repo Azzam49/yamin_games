@@ -1,10 +1,10 @@
-// Real play in Chrome: one TV and up to eight phones with real touches. Run through test.js: node barnyard-football/test.js browser [solo teams eight lost cup]
+// Real play in Chrome: one TV and up to eight phones with real touches. Run through test.js: node barnyard-football/test.js browser [solo teams eight lost cup five two hot shoot each crowd league winter orchard rules mods]
 const assert = require('assert'), path = require('path'), fs = require('fs'), os = require('os'), { openPhones } = require('../tools/browser.js');
 const ID = 'barnyard-football', wait = (ms) => new Promise((r) => setTimeout(r, ms)), OUT = path.join(os.tmpdir(), 'cozy-check', ID + '-play');
 const ask = (p, fn, ...a) => p.page.evaluate(fn, ...a), until = (p, fn, ...a) => p.page.waitForFunction(fn, { timeout: 20000, polling: 50 }, ...a);
 const middle = (p, sel) => ask(p, (s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
 const tap = async (p, text, sel = '.choices .btn') => { await until(p, (t, s) => [...document.querySelectorAll(s)].some((b) => b.textContent.includes(t) && !b.disabled && b.offsetParent), text, sel); await wait(300); const at = await ask(p, (t, s) => { const r = [...document.querySelectorAll(s)].find((n) => n.textContent.includes(t) && !n.disabled).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, text, sel); await p.page.touchscreen.tap(...at); };
-const seed = (options, bots = 0) => ({ settings: { sound: false, speed: 'quick' }, [ID + ':party']: { bots, options } });
+const seed = (options, mods = {}, bots = 0) => ({ settings: { sound: false, speed: 'quick' }, [ID + ':party']: { bots, options, mods } });
 const shot = (p, name) => { fs.mkdirSync(OUT, { recursive: true }); return p.page.screenshot({ path: `${OUT}/${name}.png` }); };
 const clean = ({ tv, phones }) => { assert.deepEqual(tv.errors, [], 'TV errors'); phones.forEach((p, i) => assert.deepEqual(p.errors.filter((e) => !/WebSocket|ERR_/.test(e)), [], `phone ${i}`)); };
 /** Let the TV's clock run k times as fast. Every step of the match is still played. */
@@ -17,7 +17,10 @@ const play = async (o, done, { limit = 110000, watchReplay = 1 } = {}) => {
   const hands = await Promise.all(o.phones.map(async (p) => ({ p, stick: await middle(p, '.stick'), kick: await middle(p, '[data-button=kick]'), tackle: await middle(p, '[data-button=tackle]'), thumb: null, press: null, name: await ask(p, () => phone.me.name) }))), end = Date.now() + limit; let reels = 0, was = '', seen = 0;
   try {
     while (!(await ask(o.tv, done))) {
-      assert(Date.now() < end, 'took too long'); const now = await ask(o.tv, (names) => { if (!window.farm || party.phase !== 'play') return { mode: 'none', do: names.map(() => null) }; const { s, cast, mode } = farm, b = s.ball; return { mode, do: names.map((n) => { const i = cast.findIndex((c) => c.name === n), a = s.animals[i]; if (!a) return null; const g = a.team ? -s.hw : s.hw, mine = b.holder === i, mates = s.animals.filter((x) => x.team === a.team), first = mates.every((x) => Math.hypot(x.x - b.x, x.y - b.y) >= Math.hypot(a.x - b.x, a.y - b.y) - 40), foe = b.holder >= 0 && s.animals[b.holder].team !== a.team, to = mine ? [g, 0] : first ? [b.x, b.y] : [b.x * 0.5 + (i % 3) * 60, b.y * -0.6], d = Math.hypot(to[0] - a.x, to[1] - a.y) || 1; return { x: (to[0] - a.x) / d, y: (to[1] - a.y) / d, shoot: mine && Math.abs(g - a.x) < s.hw * 0.75, pass: mine && Math.random() < 0.12, tackle: foe && Math.hypot(b.x - a.x, b.y - a.y) < 130 && Math.random() < 0.3 }; }) }; }, hands.map((h) => h.name));
+      assert(Date.now() < end, 'took too long'); const now = await ask(o.tv, (names) => { if (!window.farm || party.phase !== 'play') return { mode: 'none', do: names.map(() => null) }; const { s, cast, mode } = farm; return { mode, do: names.map((n) => { const i = cast.findIndex((c) => c.name === n), a = s.animals[i]; if (!a) return null; const b = Farm.rules.near(s, a), h = s.shoot;
+        if (h) { if (i === h.kicker) { const g = h.team ? -s.hw : s.hw, d = Math.hypot(g - a.x, 60 - a.y); return { x: (g - a.x) / d, y: (60 - a.y) / d, shoot: b.holder === i && h.left < 6 }; } if (i === h.keeper) { const d = b.y - a.y; return { x: 0, y: Math.max(-1, Math.min(1, d / 30)), tackle: h.kicked && Math.abs(d) > 60 }; } return { x: 0, y: 0, pass: Math.random() < 0.1 }; }
+        if (s.doors) { const mine = b.holder === i, home = s.doors[i], d2 = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), door = s.doors.filter((d) => d.i !== i && d.shut <= 0).sort((p, q) => d2(p, a) - d2(q, a))[0] || home, first = s.animals.every((x) => d2(x, b) >= d2(a, b) - 30), to = mine ? door : first ? b : { x: home.x - home.nx * 60, y: home.y - home.ny * 60 }, d = d2(to, a) || 1; return { x: (to.x - a.x) / d, y: (to.y - a.y) / d, shoot: mine && d < 300, tackle: b.holder >= 0 && !mine && d2(a, b) < 130 && Math.random() < 0.3 }; }
+        const g = a.team ? -s.hw : s.hw, mine = b.holder === i, mates = s.animals.filter((x) => x.team === a.team), first = mates.every((x) => Math.hypot(x.x - b.x, x.y - b.y) >= Math.hypot(a.x - b.x, a.y - b.y) - 40), foe = b.holder >= 0 && s.animals[b.holder].team !== a.team, to = mine ? [g, 0] : first ? [b.x, b.y] : [b.x * 0.5 + (i % 3) * 60, b.y * -0.6], d = Math.hypot(to[0] - a.x, to[1] - a.y) || 1; return { x: (to[0] - a.x) / d, y: (to[1] - a.y) / d, shoot: mine && (s.hot ? a.x * g < s.hw * 40 : Math.abs(g - a.x) < s.hw * 0.75), pass: mine && Math.random() < 0.12, tackle: foe && Math.hypot(b.x - a.x, b.y - a.y) < 130 && Math.random() < 0.3 }; }) }; }, hands.map((h) => h.name));
       if (now.mode === 'reel' && was !== 'reel') reels++; was = now.mode;
       await Promise.all(hands.map(async (h, i) => {
         const w = now.do[i], t = h.p.page.touchscreen; if (!w) return;
@@ -29,9 +32,51 @@ const play = async (o, done, { limit = 110000, watchReplay = 1 } = {}) => {
   } finally { for (const h of hands) { await h.press?.end().catch(() => {}); await h.thumb?.end().catch(() => {}); } }
   return { reels, skips: seen };
 };
-const tally = (tv) => ask(tv, () => { if (window.count) return; window.count = { kick: {}, tackle: {}, goals: 0, news: 0, bursts: 0 }; const step = Farm.rules.step; Farm.rules.step = (s, i, dt) => { step(s, i, dt); for (const e of s.events) { const c = farm.s === s && farm.cast[e.a], n = c && !c.player.auto ? c.name : ''; if (n && e.type === 'kick') count.kick[n] = (count.kick[n] || 0) + 1; if (n && e.type === 'charge') count.tackle[n] = (count.tackle[n] || 0) + 1; if (e.type === 'goal') count.goals++; if (e.type === 'announce') count.news++; if (e.type === 'burst') count.bursts++; } }; });
+const tally = (tv) => ask(tv, () => { if (window.count) return; window.count = { kick: {}, tackle: {}, goals: 0, news: 0, bursts: 0, cheer: 0, point: 0, miss: 0, last: 0, seen: {} }; const step = Farm.rules.step; Farm.rules.step = (s, i, dt) => { step(s, i, dt); for (const e of s.events) { const c = farm.s === s && farm.cast[e.a], n = c && !c.player.auto ? c.name : ''; if (n && e.type === 'kick') count.kick[n] = (count.kick[n] || 0) + 1; if (n && e.type === 'charge') count.tackle[n] = (count.tackle[n] || 0) + 1; if (e.type === 'goal') count.goals++; if (e.type === 'announce') { count.news++; count.seen[e.kind] = 1; } if (e.type === 'burst') count.bursts++; if (['cheer', 'point', 'miss', 'last'].includes(e.type)) count[e.type]++; } }; });
+
+/** A whole match of another way to play, by hand, to the results; then once more. */
+const way = (check, { pace = 4, again = false, kinds = [], late, help } = {}) => async (o) => {
+  const { tv, phones } = o; await tally(tv); await tap(phones[0], 'Start'); await until(tv, () => document.querySelector('.today li')); const said = await ask(tv, () => [...document.querySelectorAll('.today li')].map((n) => n.textContent).join(', ')); if (help !== undefined) await tap(phones[help], 'Extra help', '.farm-help'); await picked(o, kinds); const mode = await ask(tv, () => farm.s.mode); await wait(1500); await shot(tv, o.part); await shot(phones[0], o.part + '-phone'); await late?.(o);
+  await speed(tv, pace); const how = await play(o, () => party.phase === 'results', { limit: 140000 }); await speed(tv, 1); const got = await ask(tv, () => ({ ...count, score: farm.s.score, t: Math.round(farm.s.t), clock: farm.s.clock, title: document.querySelector('.results h2').textContent, first: party.places[0].map((x) => x.player.name), places: party.places.flat().length })); await check(got, o); await wait(1900); await shot(tv, o.part + '-results');
+  if (again) { await tap(phones[0], 'Play again'); await picked(o); assert.deepEqual(await ask(tv, () => [party.round, Math.max(...farm.s.score), farm.s.mode]), [2, 0, mode], 'a fresh match of the same kind'); }
+  return `${said}, ${phones.length} phones: ${got.score.join(' : ')} in ${got.t} s, ${JSON.stringify(got.kick)} kicks, ${how.reels} replays; ${got.title}`;
+};
 
 const parts = {
+  five: way((g) => { assert.equal(Math.max(...g.score), 5); assert(Object.keys(g.kick).length === 2); }, { again: true }),
+  two: way(async (g, { tv }) => { assert.equal(await ask(tv, () => farm.s.balls.length), 2); assert(Object.keys(g.kick).length === 4 && g.goals); }),
+  hot: way((g) => { assert(g.last === 1 && g.goals === g.bursts && g.goals > 3, JSON.stringify(g)); }),
+  shoot: way((g) => { assert(g.cheer > 0 && g.goals + g.miss >= 6, JSON.stringify(g)); assert.match(g.title, /(Foxes|Badgers) win/); }, { pace: 2, again: true }),
+  each: way((g, { phones }) => { assert(g.point > 2 && g.score.length === 3 && g.places === 3 && g.clock === 0, JSON.stringify(g)); }, { again: true }),
+  crowd: way((g) => { assert(g.point > 2 && g.score.length === 8 && g.places === 8, JSON.stringify(g)); }, { pace: 3 }),
+  /* snow by moonlight with a parade, somebody with extra help, and dances */
+  winter: way(async (g, { tv }) => { assert.deepEqual(await ask(tv, () => { const { s } = farm; return [s.pitch, s.night, s.rule, s.dances, s.animals.filter((a) => a.help).length]; }), ['snow', true, 'moonlight', true, 1]); assert(g.seen.ducks && Object.keys(g.kick).length === 3, JSON.stringify(g)); }, { kinds: ['Duck', 'Cow', 'Rabbit'], help: 1, again: true }),
+  /* trees, apples, moles and hay, with tiny animals */
+  orchard: way(async (g, { tv }) => { assert.equal(await ask(tv, () => farm.s.trees.length), 4); assert(g.seen.moles && g.seen.hay && g.goals, JSON.stringify(g)); }, { kinds: ['Donkey', 'Rabbit', 'Cow', 'Duck'] }),
+  /* a tournament with another Farm Rule every match, each of them announced and on a sign */
+  async rules(o) {
+    const { tv, phones } = o, seen = []; await tap(phones[0], 'Start'); for (let g = 1; g <= 3; g++) {
+      await until(tv, () => document.querySelector('.today .rule')); const said = await ask(tv, () => document.querySelector('.today .rule').textContent); await picked(o); const rule = await ask(tv, () => farm.s.rule); assert(said.includes(await ask(tv, (k) => Farm.extras.RULES[k].name, rule)), said + ' ' + rule); seen.push(rule); await wait(1200); await shot(tv, 'rule-' + rule);
+      await ask(tv, () => { const { s } = farm; s.score = [2, 1]; s.clock = 0.4; }); await until(tv, () => farm.mode === 'end'); if (g < 3) await until(tv, () => document.querySelector('.table-card'));
+    } await until(tv, () => party.phase === 'results'); assert(seen[0] !== seen[1] && seen[1] !== seen[2], seen.join()); return `tournament with a surprise rule: ${seen.join(', ')}`;
+  },
+  /* the Modifications page, from the phone and on the big screen */
+  async mods(o) {
+    const { tv, phones: [a, b] } = o, normal = await ask(tv, () => ({ ...Farm.extras.NORMAL })), has = async (want) => { await wait(150); assert.deepEqual(await ask(tv, () => ({ ...party.mods })), { ...normal, ...want }); }, click = (t, s = '.mods .btn') => ask(tv, (x, q) => [...document.querySelectorAll(q)].find((n) => n.textContent.includes(x)).click(), t, s);
+    await has({}); await tap(a, 'Modifications'); await until(tv, () => document.querySelector('.mods')); await tap(a, 'Settings'); await tap(a, 'Pitch'); await has({ pitch: 'snow' }); await tap(a, 'Pitch'); await has({ pitch: 'orchard' }); await shot(a, 'mods-phone'); await tap(a, 'Back');
+    await click('Shoot-out', '.mods .seg label'); await has({ mode: 'shoot', pitch: 'orchard' }); assert.equal(await ask(tv, () => party.changes.length), 1, 'no trees in a shoot-out'); await shot(tv, 'mods'); await click('Solo', '.mods .seg label'); await has({ mode: 'each', pitch: 'orchard' }); await tap(a, 'Done'); await until(tv, () => !document.querySelector('.mods'));
+    const start = () => ask(tv, () => { const n = [...document.querySelectorAll('button')].find((x) => /Start|players/.test(x.textContent)); return [n?.disabled, party.min, document.body.innerText.match(/[^\n]*(3 players|One more|needs)[^\n]*/)?.[0]]; }); const two = await start(); assert(two[1] === 3, JSON.stringify(two)); await shot(tv, 'solo-with-two');
+    const odd = await ask(tv, () => { const E = Farm.extras, bad = []; for (let i = 0; i < 300; i++) { party.surprise(); const m = party.mods; if (JSON.stringify(E.fit(m)) !== JSON.stringify({ ...m }) || m.mode === 'each' || party.changes.length < 1) bad.push(JSON.stringify(m)); } return bad; }); assert.deepEqual(odd, [], 'what is picked at random goes together');
+    await tap(a, 'Modifications'); await tap(a, 'Reset to default'); await has({}); await tap(a, 'Winter evening'); await has({ pitch: 'snow', rule: 'moonlight', ducks: true, dances: true }); await tap(a, 'Done'); await tv.page.reload(); await until(tv, () => window.party?.phones?.code && party.phase === 'lobby'); await has({ pitch: 'snow', rule: 'moonlight', ducks: true, dances: true });
+    return 'modifications: from the phone and the big screen, only what goes together, remembered, reset; ' + two[2];
+  },
+  /* a tournament without teams: 3, 2 and 1 points */
+  async league(o) {
+    const { tv, phones } = o; let sum = {}; await tap(phones[0], 'Start'); for (let g = 1; g <= 3; g++) {
+      await picked(o); await ask(tv, (k) => { const { s } = farm; s.clock = 0.4; s.score = s.score.map((_, i) => ((i * i + k) % 3) * 2); }, g); await until(tv, () => farm.mode === 'end'); const add = await ask(tv, () => farm.cast.map((c, i) => [c.name, 4 - (1 + farm.s.score.filter((n) => n > farm.s.score[i]).length)])); for (const [n, v] of add) sum[n] = (sum[n] || 0) + v;
+      if (g < 3) { await until(tv, () => document.querySelector('.table-card')); await wait(700); if (g === 1) await shot(tv, 'league-table'); assert.deepEqual(await ask(tv, () => Object.fromEntries([...document.querySelectorAll('.table-card li')].map((l) => [l.querySelector('b').textContent, +l.querySelector('strong').textContent]))), sum); }
+    } await until(tv, () => party.phase === 'results'); assert.deepEqual(await ask(tv, () => Object.fromEntries(party.places.flat().map((x) => [x.player.name, parseInt(x.note)]))), sum); return `solo tournament of 3: points ${JSON.stringify(sum)}`;
+  },
   /* one against one, three whole minutes, a rematch, and a draw that goes to extra time */
   async solo(o) {
     const { tv, phones } = o, [a, b] = phones; await tally(tv); await tap(a, 'Start'); await picked(o, ['Goat', 'Chicken']); const kinds = await ask(tv, () => farm.cast.map((c) => c.kind).sort()); assert.deepEqual(kinds, ['chicken', 'goat']); assert.equal(await ask(tv, () => farm.s.geese.length), 2);
@@ -77,10 +122,10 @@ const parts = {
     await until(tv, () => party.phase === 'results'); assert.equal(new Set(pairs).size, 3, 'three different teams: ' + pairs.join(' | ')); const notes = await ask(tv, () => party.places.flat().map((x) => [x.player.name, parseInt(x.note)])); assert.deepEqual(Object.fromEntries(notes), sum); await wait(1900); await shot(tv, 'cup-results'); return `tournament of 3: ${pairs.join(' | ')}; points ${JSON.stringify(sum)}`;
   },
 };
-const SET = { solo: [2, seed({})], teams: [5, seed({ teams: 'choose' })], eight: [8, seed({})], lost: [3, seed({ surprises: 'off' })], cup: [3, seed({ game: 'cup3' })] };
+const SET = { solo: [2, seed({})], teams: [5, seed({ teams: 'choose' })], eight: [8, seed({})], lost: [3, seed({ surprises: 'off' })], cup: [3, seed({ game: 'cup3' })], five: [2, seed({}, { mode: 'five' })], two: [4, seed({}, { mode: 'two' })], hot: [4, seed({}, { mode: 'hot', length: 120 })], shoot: [5, seed({}, { mode: 'shoot' })], each: [3, seed({}, { mode: 'each', length: 120 })], crowd: [8, seed({}, { mode: 'each', length: 120 })], league: [3, seed({ game: 'cup3' }, { mode: 'each' })], winter: [3, seed({}, { pitch: 'snow', rule: 'moonlight', ducks: true, dances: true, length: 120 })], orchard: [4, seed({}, { pitch: 'orchard', rule: 'tiny', moles: true, hay: true, dances: true, length: 120 })], rules: [2, seed({ game: 'cup3' }, { rule: 'surprise', dances: true })], mods: [2, seed({})] };
 module.exports = async (only) => {
   for (const name of only ? [only] : Object.keys(parts)) {
-    const t = Date.now(), [n, options] = SET[name], o = await openPhones(ID, n, { options, tvSize: 'laptop' });
+    const t = Date.now(), [n, options] = SET[name], o = await openPhones(ID, n, { options, tvSize: 'laptop' }); o.part = name;
     try { const text = await parts[name](o); clean(o); console.log(`${text} (${Math.round((Date.now() - t) / 1000)} s)`); }
     catch (e) { for (const [k, p] of [['tv', o.tv], ...o.phones.slice(0, 3).map((x, i) => ['phone' + i, x])]) await shot(p, 'failed-' + k).catch(() => {}); console.error('Pictures: ' + OUT, JSON.stringify([o.tv.errors, o.phones.map((p) => p.errors)])); process.exitCode = 1; console.error(name, e); }
     finally { await Promise.race([o.close(), wait(5000)]); }

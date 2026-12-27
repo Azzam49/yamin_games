@@ -17,7 +17,8 @@
   /** A band of scarf along the current path: plain orange, or black and white stripes. */
   const scarf = (g, team, w) => {
     g.lineCap = 'butt'; g.lineJoin = 'round'; g.setLineDash([]); g.strokeStyle = LINE; g.lineWidth = w + 4.4; g.stroke();
-    if (team) { g.strokeStyle = '#fffdf5'; g.lineWidth = w; g.stroke(); g.strokeStyle = '#231d1f'; g.setLineDash([w * 0.56, w * 0.56]); g.stroke(); g.setLineDash([]); }
+    if (typeof team === 'string') { g.strokeStyle = team; g.lineWidth = w; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = w * 0.24; g.stroke(); } // everyone for themselves: in your own color
+    else if (team) { g.strokeStyle = '#fffdf5'; g.lineWidth = w; g.stroke(); g.strokeStyle = '#231d1f'; g.setLineDash([w * 0.56, w * 0.56]); g.stroke(); g.setLineDash([]); }
     else { g.strokeStyle = '#f5801f'; g.lineWidth = w; g.stroke(); g.strokeStyle = '#ffa851'; g.lineWidth = w * 0.24; g.stroke(); }
   };
 
@@ -90,7 +91,7 @@
   /** o: { color, team, angle, run, speed, time, mud, dizzy, flap, scale, squash, buck: a donkey's back kick 0 to 1, resting: a rabbit that cannot hop yet } */
   const animal = (g, kind, o) => {
     g.save(); g.rotate(o.angle || 0); const k = o.scale || 1, q = o.squash || 0; g.scale(k * (1 + q), k * (1 - q)); BODY[kind](g, o);
-    if (o.mud > 0.05) { g.globalAlpha = min(1, o.mud * 1.6); g.fillStyle = '#6a4527'; for (const [x, y, a, b] of SPOTS) { oval(g, x, y, a, b, x); g.fill(); } g.globalAlpha = 1; } g.restore();
+    if (o.mud > 0.05) { g.globalAlpha = min(1, o.mud * 1.6); g.fillStyle = o.dirt || '#6a4527'; for (const [x, y, a, b] of SPOTS) { oval(g, x, y, a, b, x); g.fill(); } g.globalAlpha = 1; } g.restore();
   };
 
   /* ---------- the same animals looking at you, about 100 by 100 around the middle ---------- */

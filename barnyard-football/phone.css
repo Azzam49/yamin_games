@@ -3,7 +3,7 @@
 .farm-teams{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .farm-team{display:flex;align-items:center;gap:.5rem;padding:.3rem .5rem;min-height:56px;border:5px solid #f5801f;border-radius:16px;background:var(--paper);color:var(--ink);text-align:left;opacity:.62}
 .farm-team.t1{border-color:transparent;background:linear-gradient(var(--paper),var(--paper)) padding-box,repeating-linear-gradient(135deg,#231d1f 0 8px,#fffdf5 8px 16px) border-box}
-.farm-team.on,.farm-team.mine{opacity:1}.farm-team.on{box-shadow:0 0 0 4px var(--honey),0 6px 14px rgb(0 0 0/.35)}.farm-team.mine{grid-column:1/-1;justify-content:center}.farm-team:disabled{opacity:.35}
+.farm-team.solo{border-color:var(--c)}.farm-team.solo span{text-align:center}.farm-team.on,.farm-team.mine{opacity:1}.farm-team.on{box-shadow:0 0 0 4px var(--honey),0 6px 14px rgb(0 0 0/.35)}.farm-team.mine{grid-column:1/-1;justify-content:center}.farm-team:disabled{opacity:.35}
 .farm-team span{display:grid;line-height:1.15}.farm-team b{font:400 1.12rem/1.1 var(--display)}.farm-team small{font-weight:800;color:var(--ink-soft)}.farm-team canvas{flex:none}
 .farm-cards{flex:1;min-height:0;display:grid;grid-template:repeat(2,minmax(0,1fr))/repeat(4,minmax(0,1fr));gap:.5rem;max-height:21rem}
 .farm-card{position:relative;min-height:0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;padding:.3rem .15rem .4rem;border:0;border-radius:16px;background:var(--paper-2);color:var(--ink);box-shadow:0 4px 0 rgb(0 0 0/.25);transition:transform .15s var(--bounce);overflow:hidden}

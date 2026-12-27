@@ -3,13 +3,13 @@
 // node barnyard-football/test.js same <folder>     the default game, step by step, against another copy of barnyard-football (an older version)
 // node barnyard-football/test.js browser [part]    real Chrome with phones, one browser at a time. Parts: solo teams eight lost cup
 const assert = require('assert'), path = require('path'), { spawn } = require('child_process');
-const R = require('./rules.js'), AI = require('./ai.js'), { rng } = require('../shared/core.js'), K = R.KINDS;
+const R = require('./rules.js'), AI = require('./ai.js'), { rng } = require('../shared/core.js'), E = require('./extras.js'), L = require('./extras-lobby.js'), K = R.KINDS;
 const NONE = { x: 0, y: 0, hold: false, tap: false, tackle: false }, [mode, a1, a2, a3] = process.argv.slice(2);
 const roster = (n, m = n, kind = 'sheep') => [...Array(n).fill(0), ...Array(m).fill(1)].map((team, i) => ({ team, kind: Array.isArray(kind) ? kind[i % kind.length] : kind }));
 /** A whole match between computers. levels: one for each animal. each(s) sees every step. */
 const match = ({ who, levels, seed, surprises = true, seconds = 180, mods, each }) => { const r = rng(seed), s = R.create({ roster: who, surprises, seconds, mods, random: r }), think = AI.brain(r); while (s.phase !== 'over') { assert(s.t < 1200, 'a match must end'); R.step(s, think(s, levels)); each?.(s); if (s.phase === 'after') R.resume(s); } return s; };
 const still = (s, n, inputs = [], each) => { for (let i = 0; i < n; i++) { R.step(s, typeof inputs === 'function' ? inputs(i) : inputs); each?.(s); } };
-const begin = (who, opt = {}) => { const s = R.create({ roster: who, surprises: false, random: rng(3), ...opt }); still(s, 60); assert.equal(s.phase, 'play'); return s; };
+const begin = (who, opt = {}) => { const s = R.create({ roster: who, surprises: false, random: rng(3), ...opt }); still(s, s.shoot ? 80 : 60); assert.equal(s.phase, 'play'); return s; };
 const place = (a, x, y, face = 0) => Object.assign(a, { x, y, vx: 0, vy: 0, face, state: 'run', rest: 0, safe: 0, deaf: 0 }), put = (s, x, y, vx = 0, vy = 0) => Object.assign(s.ball, { x, y, vx, vy, z: 0, vz: 0, holder: -1, ax: x, ay: y, still: 0, heat: 0, falling: false });
 
 /* ---------- rules ---------- */
@@ -70,7 +70,7 @@ const rules = () => {
   }
   { // a rabbit hops over the first tackle with its pumpkin, and is hit while it rests
     const s = begin(roster(3, 3, 'rabbit')), a = s.animals[0], o = s.animals[3]; s.animals.forEach((p, i) => place(p, -550, -200 + i * 70)); const charge = () => { place(a, 0, 0); place(o, 150, 0, Math.PI); put(s, 102, 0); still(s, 2); o.safe = 0; assert.equal(s.ball.holder, 3); const seen = []; still(s, 30, (i) => [{ ...NONE, x: 1, tackle: i === 0 }], () => seen.push(...s.events.map((e) => e.type))); return seen; };
-    let seen = charge(); assert(seen.includes('hop') && !seen.includes('tumble') && s.ball.holder === 3, 'hops clear'); assert(o.hopRest > 10); seen = charge(); assert(seen.includes('tumble') && !seen.includes('hop'), 'needs a rest'); still(s, 60 * 14); assert.equal(o.hopRest, 0);
+    let seen = charge(); assert(seen.includes('hop') && !seen.includes('tumble') && s.ball.holder === 3, 'hops clear'); assert(o.hopRest > 10); seen = charge(); assert(seen.includes('tumble') && !seen.includes('hop'), 'needs a rest'); still(s, 60 * R.ANIMALS.rabbit.hop); assert.equal(o.hopRest, 0);
   }
   console.log('rules: dribbling, kicking, aiming, tackling, fences, crowds, bursting, own goals, extra time, surprises, traits');
 };
@@ -87,6 +87,100 @@ const matches = () => {
 const levels = () => { for (const n of [1, 2, 4]) for (const [a, b] of [['medium', 'easy'], ['hard', 'medium']]) { const N = 30; let won = 0; for (let i = 0; i < N; i++) { const f = i % 2, who = roster(n, n, K), s = match({ who, levels: who.map((p) => (p.team === f ? a : b)), seed: 500 + i }); won += s.score[f] > s.score[1 - f]; } assert(won / N > 0.62, `${a} beats ${b} only ${won} of ${N}`); console.log(`${n} against ${n}: ${a} beats ${b} ${Math.round((won / N) * 100)}%`); } };
 /** One computer plays with people-like partner 0: is that partner included, and does the team keep its shape? */
 const mates = () => { for (const level of ['easy', 'medium', 'hard']) { const passes = [0, 0, 0, 0]; let near = 0, n = 0; for (let i = 0; i < 8; i++) { const r = rng(i + 1), who = roster(4), s = R.create({ roster: who, random: r }), one = AI.brain(r), two = AI.brain(r); while (s.phase !== 'over') { const x = one(s, who.map((_, k) => (k ? level : null))), y = two(s, who.map((_, k) => (k ? null : 'medium'))); assert.equal(x[0], null, 'never steers a person'); R.step(s, x.map((v, k) => v || y[k])); for (const e of s.events) if (e.type === 'kick' && e.kind === 'pass' && e.a > 0 && e.a < 4 && s.ball.passTo >= 0) passes[s.ball.passTo]++; if (s.phase === 'after') R.resume(s); if (s.phase === 'play') { n++; near += s.animals.filter((a) => a.team && Math.hypot(a.x - s.ball.x, a.y - s.ball.y) < 130).length; } } } const mean = passes.reduce((a, b) => a + b) / 4; assert(passes[0] > mean * 0.7, 'the person gets the pumpkin too'); assert(near / n < 2, 'not everybody chases the pumpkin'); console.log(`${level} teammates: ${passes[0]} passes to the person, ${(mean).toFixed(0)} on average; ${(near / n).toFixed(1)} of 4 near the pumpkin`); } };
+
+/* ---------- everything that is not in the normal game ---------- */
+const solo = (n, kind = K) => roster(n, 0, kind);
+/** Nothing changed is the same as no changes at all, and the lobby can only end up with things that go together. */
+const lobby = () => {
+  const run = (mods, i) => { const n = 1 + (i % 4), r = rng(i), s = R.create({ roster: roster(n, n, K), random: r, mods }), think = AI.brain(r); let sum = 0; for (let k = 0; k < 9000 && s.phase !== 'over'; k++) { R.step(s, think(s, Array(2 * n).fill('medium'))); sum += s.ball.x + s.ball.y * 3 + s.animals[0].face; if (s.phase === 'after') R.resume(s); } return [sum, r(), ...s.score].join(); };
+  for (let i = 0; i < 8; i++) assert.equal(run(null, i), run({ ...E.NORMAL }, i), 'nothing switched on is the normal game');
+  assert.deepEqual(L.MODS.map((m) => [m.id, m.value ?? false]), Object.keys(E.NORMAL).map((id) => [id, E.NORMAL[id]]), 'every change has its switch, and all are off');
+  for (const m of L.MODS) { assert((m.note || '').length <= 42, m.id); for (const c of m.choices || []) assert(c.value === false || c.label, m.id); } for (const x of L.MIXES) { assert.deepEqual(E.fit(x.set), { ...E.NORMAL, ...x.set }, x.id + ' goes together'); }
+  for (const { line } of Object.values(E.MODES)) assert(line.length <= 48, line);
+  console.log(`lobby: nothing switched on is the normal game; ${L.MODS.length} changes, ${L.MIXES.length} mixes`);
+};
+/** Whole matches of one way to play, with random animals. Checks what must always hold and returns what happened. */
+const watch = (mods, n, N, { level = 'medium', seed = 1, seconds = 180, surprises = true } = {}) => {
+  const got = { t: 0, points: 0, longest: 0, longTime: 0, events: {}, news: new Set() }; for (let i = 0; i < N; i++) {
+    const r = rng(seed * 100 + i), kinds = Array.from({ length: 8 }, () => K[Math.floor(r() * K.length)]), who = mods.mode === 'each' ? solo(n, kinds) : roster(Math.ceil(n / 2), Math.ceil(n / 2), kinds), spots = []; let fly = 0;
+    if (mods.help) who[0].help = true; const s = match({ who, levels: who.map((_, k) => (Array.isArray(level) ? level[(k + i) % level.length] : level)), seed: seed * 1000 + i, seconds, surprises, mods, each: (q) => {
+      for (const e of q.events) { got.events[e.type] = (got.events[e.type] || 0) + 1; if (e.type === 'announce') got.news.add(e.kind); }
+      assert(q.animals.every((a) => Number.isFinite(a.x + a.y + a.face + a.vx)), 'numbers'); if (q.phase !== 'play') { spots.length = 0; return; }
+      for (const a of q.animals) assert(q.round ? (a.x / q.hw) ** 2 + (a.y / q.hh) ** 2 < 1.01 : Math.abs(a.x) < q.hw + 1 && Math.abs(a.y) < q.hh + 1, 'everybody stays inside');
+      q.balls.forEach((b, k) => { assert(Number.isFinite(b.x + b.y + b.vx + b.z), 'numbers'); fly = b.falling ? fly + 1 : 0; assert(fly < 200, 'it comes down'); if (b.falling || b.inside || b.gone) { spots[k] = null; return; } assert(q.round ? (b.x / q.hw) ** 2 + (b.y / q.hh) ** 2 < 1.12 : Math.abs(b.x) <= q.hw + 1 && Math.abs(b.y) <= q.hh + 1, 'the pumpkin stays inside'); const p = spots[k]; if (!p || Math.hypot(b.x - p.x, b.y - p.y) > 80) spots[k] = { x: b.x, y: b.y, t: q.t }; else got.longest = Math.max(got.longest, q.t - p.t); for (const o of q.trees) assert(b.z > 60 || Math.hypot(b.x - o.x, b.y - o.y) > o.r + b.r - 26, 'not inside a tree'); });
+      const held = q.balls.filter((b) => b.holder >= 0).map((b) => b.holder); assert.equal(new Set(held).size, held.length, 'nobody has two');
+    } }); got.t += s.t / N; got.longTime = Math.max(got.longTime, s.t); got.points += s.score.reduce((a, b) => a + b, 0) / N; got.last = s;
+  } return got;
+};
+const brief = ({ last, news, ...g }) => JSON.stringify({ ...g, news: [...news] }), line = (name, n, g) => console.log(`${name}, ${n} players: ${g.points.toFixed(1)} points in ${g.t.toFixed(0)} s, at most ${g.longTime.toFixed(0)} s; pumpkin in one place at most ${g.longest.toFixed(1)} s`);
+const modes = () => {
+  { // five goals end it, whatever the time
+    for (const n of [2, 8]) { const g = watch({ mode: 'five' }, n, 8); assert.equal(Math.max(...g.last.score), 5); assert(g.longTime < 700 && g.longest < 6.5); line('First to 5', n, g); }
+  }
+  { // two pumpkins: always two, both kick off again after a goal
+    for (const n of [2, 4, 8]) { const g = watch({ mode: 'two' }, n, 8); assert.equal(g.last.balls.length, 2); assert(g.points > 4 && g.points < 30 && g.longest < 9, brief(g)); line('Two Pumpkins', n, g); }
+    const s = begin(roster(3), { mods: { mode: 'two' } }), [a] = s.animals; s.animals.slice(1).forEach((o, i) => place(o, -500, -250 + i * 90)); place(a, 0, 0); Object.assign(s.balls[0], { x: 45, y: 0 }); Object.assign(s.balls[1], { x: 300, y: 0 }); still(s, 70, [{ ...NONE, x: 1 }]); assert.equal(s.balls.filter((b) => b.holder === 0).length, 1, 'nobody takes two');
+  }
+  { // hot: no doors; it bursts after an uncertain time, shows it, and the half it is in loses the point
+    const at = []; for (let i = 0; i < 30; i++) { const s = begin(roster(2), { mods: { mode: 'hot' }, random: rng(i) }); s.animals.forEach((a, k) => place(a, -300, -100 + k * 60)); put(s, 200, 0); let t = 0, was = 0, ripe = 0; while (s.phase === 'play') { still(s, 1); t += 1 / 60; assert(s.ball.damage >= was, 'closer and closer'); was = s.ball.damage; if (s.events.some((e) => e.type === 'ripe')) ripe = t; } assert(ripe && t - ripe > 2.4, 'announced'); assert.deepEqual(s.score, [1, 0]); at.push(t); } assert(Math.min(...at) > 11 && Math.max(...at) < 25 && Math.max(...at) - Math.min(...at) > 5, 'uncertain');
+    const s = begin(roster(2), { mods: { mode: 'hot' } }); put(s, s.hw - 40, 0, 900, 0); still(s, 40); assert.deepEqual(s.score, [0, 0], 'no goals'); for (const n of [2, 4, 8]) { const g = watch({ mode: 'hot' }, n, 8); assert(g.points > 5 && g.points < 18 && g.longest < 6.5 && !g.news.has('dog'), brief(g)); line('Hot Pumpkin', n, g); }
+  }
+  { // shoot-out: turns, everybody kicks, nobody else moves, a tap is a cheer, equal numbers of kicks decide
+    for (const n of [2, 4, 6, 8]) { const g = watch({ mode: 'shoot' }, n, 12), s = g.last, [x, y] = s.shoot.marks; assert(Math.abs(x.length - y.length) <= 1 && x.length >= n / 2); assert.notEqual(s.score[0], s.score[1]); assert(g.longTime < 260); const kicks = g.events.turn, share = (g.points * 12) / kicks; assert(share > 0.3 && share < 0.8, 'goals ' + share); console.log(`Shoot-out, ${n} players: ${(kicks / 12).toFixed(1)} kicks, ${Math.round(share * 100)}% go in, ${g.t.toFixed(0)} s, at most ${g.longTime.toFixed(0)} s`); }
+    const s = begin(roster(3), { mods: { mode: 'shoot' } }), h = s.shoot, o = s.animals.find((a) => !a.on), { x, y } = o, seen = []; still(s, 60, () => s.animals.map((a) => ({ ...NONE, x: 1, y: 1, tap: a === o })), () => seen.push(...s.events.map((e) => e.type + e.a))); assert(seen.includes('cheer' + o.i) && o.x === x && o.y === y, 'others cheer and stay'); const [k, g] = [s.animals[h.kicker], s.animals[h.keeper]]; assert(k.team !== g.team && Math.abs(g.y) <= s.gh + 34); let t = 0; while (s.phase === 'play') { still(s, 1); assert(++t < 60 * 8, 'seven seconds'); } assert.equal(s.last.miss, 'late');
+  }
+  { // everyone for themselves: doors, points, a rest for a door that let one in, nobody below zero
+    const s = begin(solo(4), { mods: { mode: 'each' } }), d = s.doors[1]; s.animals.forEach((a, i) => place(a, -20 + i * 15, 0)); s.score[1] = 0; put(s, d.x - d.nx * 80, d.y - d.ny * 80, d.nx * 700, d.ny * 700); s.ball.by = 0; still(s, 12); assert.deepEqual([s.score[0], s.score[1], s.animals[0].goals], [2, 0, 1]); assert(d.shut > 10 && s.ball.falling, 'shut for a while, and a new pumpkin'); s.ball.falling = false; put(s, d.x - d.nx * 80, d.y - d.ny * 80, d.nx * 700, d.ny * 700); s.ball.by = 2; still(s, 14); assert.equal(s.score[2], 0, 'a shut door is a fence');
+    d.shut = 0; put(s, d.x - d.nx * 80, d.y - d.ny * 80, d.nx * 700, d.ny * 700); s.ball.by = 1; s.score[1] = 3; still(s, 12); assert.equal(s.score[1], 2, 'its own door costs a point'); still(s, 120); assert(d.wide < E.DOOR, 'a smaller door for whoever let in many');
+    for (const n of [3, 5, 8]) { const g = watch({ mode: 'each' }, n, 8); assert(g.longest < 6.5 && !g.news.has('tractor') && Math.min(...g.last.score) >= 0, brief(g)); line('Solo', n, g); }
+  }
+};
+const pitches = () => {
+  { // snow: it slides far, animals slip, a duck hardly does; no rain
+    const roll = (pitch) => { const s = begin(roster(3), { mods: { pitch } }); s.animals.forEach((a, i) => place(a, -550, -200 + i * 70)); put(s, -400, 250, 500, 0); still(s, 120); return s.ball.x; }; assert(roll('snow') > roll('meadow') + 90, 'slides far');
+    const slip = (kind, pitch) => { const s = begin(roster(3, 3, kind), { mods: { pitch } }), [a] = s.animals; place(a, 0, 0); a.vx = a.speed; put(s, 500, 300); still(s, 10, [{ ...NONE, x: -1 }]); return a.vx; }; assert(slip('sheep', 'snow') > slip('sheep', 'meadow') + 80 && slip('duck', 'snow') < slip('sheep', 'snow') - 40);
+    const g = watch({ pitch: 'snow' }, 6, 6); assert(!g.news.has('rain')); line('Snow', 6, g);
+  }
+  { // orchard: the trees stand the same for both sides, everything bounces off, there is always a way round, apples make fast
+    for (const mode of ['classic', 'each']) for (const n of [2, 3, 4, 5, 6, 7, 8]) { if (mode === 'each' ? n < 3 : n % 2) continue; const s = R.create({ roster: mode === 'each' ? solo(n) : roster(n / 2), random: rng(n), mods: { mode, pitch: 'orchard' } }); assert(s.trees.length > 1); for (const o of s.trees) { if (mode !== 'each') { assert(s.trees.some((p) => Math.hypot(p.x + o.x, p.y - o.y) < 1 || Math.hypot(p.x + o.x, p.y + o.y) < 1)); assert(Math.min(s.hw - Math.abs(o.x), s.hh - Math.abs(o.y)) - o.r > 95, 'room at the fence'); } else { assert(Math.sqrt((o.x / s.hw) ** 2 + (o.y / s.hh) ** 2) < 0.7); assert(s.doors.every((d) => Math.hypot(d.x - o.x, d.y - o.y) > 130)); } assert(s.trees.every((p) => p === o || Math.hypot(p.x - o.x, p.y - o.y) > 170) && s.animals.every((a) => Math.hypot(a.x - o.x, a.y - o.y) > a.r + o.r)); } }
+    const s = begin(roster(3), { mods: { pitch: 'orchard' } }), [o] = s.trees, [a] = s.animals; s.animals.forEach((p, i) => place(p, 0, -200 + i * 70)); put(s, o.x + 150, o.y, -700, 0); const seen = []; still(s, 40, [], () => seen.push(...s.events)); assert(seen.some((e) => e.what === 'tree') && s.ball.vx > 0, 'bounces off a tree'); place(a, o.x - 120, o.y); put(s, 500, 300); still(s, 90, [{ ...NONE, x: 1 }]); assert(Math.hypot(a.x - o.x, a.y - o.y) > a.r + o.r - 2, 'nobody runs through a tree');
+    s.apples = [{ x: 100, y: 0, z: 0, vz: 0, left: 5 }]; place(a, 40, 0); still(s, 30, [{ ...NONE, x: 1 }]); assert(a.zip > 2 && a.vx > a.speed * 1.1); s.clock = 0.05; s.score = [1, 1]; still(s, 60 * 60); assert(s.phase !== 'play' || !s.trees.some((o) => Math.abs(o.x) > s.hw - 95 || Math.abs(o.y) > s.hh - 95), 'no tree where the fences close in');
+    for (const n of [2, 6, 8]) { const g = watch({ pitch: 'orchard' }, n, 6); assert(g.longest < 7.5 && g.events.munch > 5, brief(g)); line('Orchard', n, g); }
+  }
+};
+const farmRules = () => {
+  const base = R.create({ roster: roster(3), random: rng(1) }), of = (rule, mode = 'classic') => begin(mode === 'each' ? solo(4) : roster(3), { mods: { mode, rule } });
+  assert(of('giant').ball.r > 28 && of('giant').gh > base.gh); assert(of('wide').gh > base.gh * 1.3 && of('wide', 'each').doors[0].w > E.DOOR + 9); assert(of('moonlight').night && !of('off').night); assert(of('fast').animals[0].speed > base.animals[0].speed * 1.15); const tiny = of('tiny').animals[0]; assert(tiny.r < 22 && tiny.kick > 1.2);
+  const back = (rule) => { const s = of(rule); s.animals.forEach((a, i) => place(a, -300, -200 + i * 70)); put(s, 300, s.hh - 120, 0, 700); still(s, 30); return -s.ball.vy; }; assert(back('bouncy') > back('off') + 150, 'comes back faster');
+  const seen = new Set(); let last = ''; for (let i = 0; i < 60; i++) { const k = E.draw({ mode: 'hot' }, Math.random, last); assert.notEqual(k, last); assert(k !== 'wide' && k !== 'off' && k !== 'surprise'); seen.add((last = k)); } assert.equal(seen.size, 5, 'a surprise draws them all, never the same twice');
+  for (const rule of Object.keys(E.RULES).slice(2)) for (const n of [2, 8]) { const g = watch({ rule }, n, 6); assert(g.points > 2.5 && g.points < 26 && g.longest < 7.5, rule + brief(g)); line(E.RULES[rule].name, n, g); }
+};
+const news = () => {
+  { // moles toss it, ducklings are never pushed or hurt, a bale rolls through twice, and all of them come in every match
+    let s = begin(roster(3), { mods: { moles: true } }); R.announce(s, 'moles'); assert(s.moles.length >= 2); still(s, 60 * 3); const o = s.moles.find((x) => x.up > 0.9); s.animals.forEach((a, i) => place(a, -560, -200 + i * 70)); put(s, o.x + 60, o.y, -300, 0); const seen = []; still(s, 20, [], () => seen.push(...s.events.map((e) => e.type))); assert(seen.includes('mole') && Math.hypot(s.ball.vx, s.ball.vy) > 300); still(s, 60 * 20); assert(!s.now && !s.moles);
+    s = begin(roster(3), { mods: { ducks: true } }); R.announce(s, 'ducks'); still(s, 60 * 5); const d = s.ducks.find((x) => Math.abs(x.y) < s.hh - 60), [a] = s.animals; put(s, 480, 300); place(a, d.x - 90, d.y); const before = s.ducks.map((x) => x.i); still(s, 40, [{ ...NONE, x: 1, tackle: true }]); assert.equal(s.ducks.length, before.length); assert(a.state !== 'tumble'); still(s, 60 * 15); assert(!s.now && !s.ducks);
+    s = begin(roster(3), { mods: { hay: true } }); R.announce(s, 'hay'); let turns = 0, dir = s.tractor.dir; still(s, 60 * 16, [], () => { if (s.tractor && s.tractor.dir !== dir) { dir = s.tractor.dir; turns++; } }); assert(turns === 1 && !s.tractor && !s.now);
+  }
+  for (const [mode, seconds] of [['classic', 120], ['two', 120], ['hot', 120], ['each', 120], ['classic', 180]]) for (const surprises of [true, false]) { const mods = E.fit({ mode, moles: true, hay: true, ducks: true }), want = E.NEWS.filter((k) => mods[k]); for (let i = 0; i < 5; i++) { const g = watch(mods, 6, 1, { seconds, surprises, seed: i + 1 }); for (const k of want) assert(g.news.has(k), `${k} in every match: ${mode} ${seconds} ${[...g.news]}`); if (!surprises) assert.equal(g.news.size, want.length, 'the others are off'); } }
+  { // extra help: a wider way into the goal, shorter tumbles, harder to rob
+    const one = (help) => { const s = R.create({ roster: roster(3).map((p, i) => (i ? p : { ...p, help })), surprises: false, random: rng(3) }); still(s, 60); return s; }; const s = one(true), q = one(false); for (const x of [s, q]) { x.animals.slice(1).forEach((o, i) => place(o, -500, -250 + i * 90)); place(x.animals[0], 250, 0); put(x, 300, 0); } assert.equal(R.aim(s, s.animals[0], 0.6, 1).kind, 'shot'); assert.notEqual(R.aim(q, q.animals[0], 0.6, 1).kind, 'shot');
+    let won = 0; const N = 40; for (let i = 0; i < N; i++) { const f = i % 2, who = roster(2).map((p) => ({ ...p, help: p.team === f })), x = match({ who, levels: who.map(() => 'medium'), seed: 900 + i }); won += x.score[f] > x.score[1 - f]; } assert(won / N > 0.55 && won / N < 0.92, 'helps, but does not decide: ' + won / N); console.log(`surprises: each of them in every match; extra help wins ${Math.round((won / N) * 100)}% of matches between equals`);
+  }
+};
+/** Anything the lobby can end up with, picked at random: it must always play to the end. */
+const mixed = (from) => {
+  const N = 26, r = rng(9000 + +from), worst = { longest: 0 }; for (let i = 0; i < N; i++) {
+    const raw = Object.fromEntries(L.MODS.map((m) => [m.id, m.choices ? m.choices[Math.floor(r() * m.choices.length)].value : r() < 0.5])); if (i < L.MIXES.length && from === '0') Object.assign(raw, E.NORMAL, L.MIXES[i].set); const mods = E.fit(raw), n = mods.mode === 'each' ? 3 + Math.floor(r() * 6) : 2 * (1 + Math.floor(r() * 4)), how = JSON.stringify(mods) + n;
+    try { const g = watch(mods, n, 1, { seed: +from * 100 + i, seconds: mods.length, surprises: r() < 0.5, level: ['easy', 'medium', 'hard'] }); assert(g.longest < 10, 'pumpkin in one place for ' + g.longest); assert(g.longTime < 900, 'too long ' + g.longTime); if (g.longest > worst.longest) Object.assign(worst, { longest: g.longest, how }); } catch (e) { e.message += '\n' + how; throw e; }
+  } console.log(`mixed ${from}: ${N} random combinations played to the end; pumpkin in one place at most ${worst.longest.toFixed(1)} s`);
+};
+/** A better computer must win in every way to play. */
+const skill = (mode) => {
+  for (const [a, b] of [['medium', 'easy'], ['hard', 'medium']]) for (const n of mode === 'each' ? [4] : [2, 6]) { const N = n === 2 ? 60 : 24; // more luck with two
+    let won = 0; for (let i = 0; i < N; i++) { const f = i % 2, who = mode === 'each' ? solo(n) : roster(n / 2, n / 2, K), good = (k) => (mode === 'each' ? k % 2 === f : who[k].team === f), s = match({ who, levels: who.map((_, k) => (good(k) ? a : b)), seed: 700 + i, mods: { mode } }), top = Math.max(...s.score); won += who.some((p, k) => good(k) && s.score[mode === 'each' ? k : p.team] === top); }
+    assert(won / N > 0.55, `${mode}: ${a} beats ${b} only ${won} of ${N}`); console.log(`${E.MODES[mode].name}, ${n} players: ${a} beats ${b} ${Math.round((won / N) * 100)}%`);
+  }
+};
 
 /* ---------- balance ---------- */
 /** N matches with random animals. Prints one line of JSON for balance() to add up. */
@@ -114,7 +208,7 @@ const same = (dir, n) => {
   console.log(`${n} against ${n}: the same as ${dir} in all ${steps} steps of 12 matches`);
 };
 const output = (args) => new Promise((done, fail) => { let text = ''; const p = spawn(process.execPath, [__filename, ...args.map(String)], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', (d) => { text += d; }); p.on('exit', (c) => (c ? fail(new Error(args.join(' '))) : done(text))); });
-const parallel = (jobs) => Promise.all(jobs.map((args) => new Promise((done, fail) => spawn(process.execPath, [__filename, ...args.map(String)], { stdio: 'inherit' }).on('exit', (c) => (c ? fail(new Error(args.join(' '))) : done())))));
+const parallel = async (jobs, cores = Math.max(2, require('os').cpus().length - 1)) => { const left = jobs.slice(); await Promise.all(Array.from({ length: cores }, async () => { while (left.length) await one(left.shift()); })); }, one = (args) => new Promise((done, fail) => spawn(process.execPath, [__filename, ...args.map(String)], { stdio: 'inherit' }).on('exit', (c) => (c ? fail(new Error(args.join(' '))) : done())));
 
 module.exports = { match, roster };
 if (require.main === module) (async () => {
@@ -122,6 +216,6 @@ if (require.main === module) (async () => {
   if (mode === 'balance') return balance(+a1 || 700, (a2 || '1,2,3,4').split(',').map(Number), a3, process.argv[6]);
   if (mode === 'same') return a2 ? same(a1, a2) : parallel([1, 2, 3, 4].map((n) => ['same', a1, n]));
   if (mode === 'browser') return require('./test-browser.js')(a1);
-  if (mode) return { rules, matches, levels, mates }[mode]();
-  await parallel([['rules'], ['matches'], ['levels'], ['mates']]); console.log('All good. Also run: node barnyard-football/test.js browser');
+  if (mode) return { rules, matches, levels, mates, lobby, modes, skill, pitches, farmRules, news, mixed }[mode](a1);
+  await parallel([['rules'], ['matches'], ['levels'], ['mates'], ['lobby'], ['modes'], ['pitches'], ['farmRules'], ['news'], ...[0, 1, 2, 3].map((k) => ['mixed', k]), ...['five', 'two', 'hot', 'shoot', 'each'].map((m) => ['skill', m])]); console.log('All good. Also run: node barnyard-football/test.js browser');
 })().catch((e) => { console.error(e); process.exit(1); });
