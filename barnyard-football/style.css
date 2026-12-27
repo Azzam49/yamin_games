@@ -35,6 +35,7 @@
   .lobby .dials{font-size:.82em;gap:.7em 1.5em}
 }
 .yard:has(.side-card:not(.solo) .mates li:nth-child(4)){--u:min(.9vw,1.52vh)}
+.yard:has(.today):has(.side-card:not(.solo) .mates li:nth-child(4)){--u:min(.85vw,1.4vh)}.yard:has(.solo .mates li:nth-child(5)){--u:min(.9vw,1.52vh)}.yard:has(.solo .mates li:nth-child(7)){--u:min(.8vw,1.36vh)}
 /* few changes with many choices each: one below the other, over the whole width */
 .mods .mod-lists{grid-template-columns:minmax(0,1fr)}
 @media (min-width:821px){.mods .extras>div{grid-template-columns:repeat(3,1fr)}}

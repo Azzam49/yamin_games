@@ -90,7 +90,7 @@
     const glow = (b, time) => { const k = min(1, b.damage), r = 34 + 44 * k + sin(time * (2 + 9 * k)) * 3.5 * k, l = g.createRadialGradient(0, 0, 12, 0, 0, r); l.addColorStop(0, `rgba(255,190,70,${0.35 + 0.45 * k})`); l.addColorStop(0.55, `rgba(255,110,40,${0.15 + 0.3 * k})`); l.addColorStop(1, 'rgba(255,90,30,0)'); g.fillStyle = l; oval(g, 0, 0, r, r); g.fill(); };
 
     /* ----- shoot-out ----- */
-    const chalk = (q) => { q.strokeStyle = 'rgba(255,250,232,.85)'; q.lineWidth = 5; q.setLineDash([16, 13]); q.beginPath(); for (const e of [-1, 1]) { q.moveTo(e * FULL.hw * 0.4, -FULL.hh * 0.62); q.lineTo(e * FULL.hw * 0.4, FULL.hh * 0.62); } q.stroke(); q.setLineDash([]); };
+    let spot = 0; const chalk = () => { spot = spot ? spot + (s.shoot.line - spot) * 0.06 : s.shoot.line; g.strokeStyle = s.pitch === 'snow' ? TONES.snow.line : 'rgba(255,250,232,.85)'; g.lineWidth = 5; g.setLineDash([16, 13]); g.beginPath(); for (const e of [-1, 1]) { g.moveTo(e * spot, -s.hh * 0.62); g.lineTo(e * spot, s.hh * 0.62); } g.stroke(); g.setLineDash([]); }; // it moves closer in the extra kicks
     /** How long the kicker may still wait. */
     const patience = (v) => { const h = s.shoot, a = v.animals[h.kicker]; if (!a || h.kicked || s.phase !== 'play') return; const k = max(0, h.left / 7), r = s.animals[h.kicker].r + 34; g.lineCap = 'round'; g.strokeStyle = 'rgba(40,24,14,.45)'; g.lineWidth = 9; oval(g, a.x, a.y + 3, r, r); g.stroke(); g.strokeStyle = k < 0.3 ? '#ff8a63' : '#fff6e2'; g.lineWidth = 6; g.beginPath(); g.arc(a.x, a.y + 3, r, -PI / 2, -PI / 2 + TAU * k); g.stroke(); };
     const marks = () => { // one round for each kick, under the sign

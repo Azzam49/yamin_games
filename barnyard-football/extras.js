@@ -41,7 +41,7 @@
   const fit = (mods) => { const m = { ...NORMAL, ...mods }; for (const id in NORMAL) if (!fits(id, m[id], m)) m[id] = NORMAL[id]; return m; };
   /** One of the farm rules that go with the rest, another one than last time. */
   const draw = (mods, random, last) => { const list = Object.keys(RULES).filter((k) => k !== 'off' && k !== 'surprise' && k !== last && fits('rule', k, mods)); return list[Math.floor(random() * list.length)]; };
-  const FIVE = 5, SHOTS = [0, 5, 6, 6, 8], RUNUP = 7, WORTH = 2, DOOR = 33;
+  const FIVE = 5, SHOTS = [0, 5, 6, 6, 8], EXTRA = 8, RUNUP = 7, WORTH = 2, DOOR = 33;
 
   /** K: the tools of rules.js. */
   const make = (K) => {
@@ -162,7 +162,7 @@
 
     /* ----- shoot-out: one kicks, one defends, everybody else cheers ----- */
     const turn = (s) => {
-      const h = s.shoot, k = ++h.n, round = k >> 1, t = (k + h.first) % 2, sg = t ? -1 : 1, mine = h.sides[t], theirs = h.sides[1 - t]; Object.assign(h, { team: t, kicker: mine[round % mine.length], keeper: theirs[(round + 1) % theirs.length], left: RUNUP, kicked: false, since: 0, touched: false, line: s.hw * 0.4, sudden: round >= h.rounds });
+      const h = s.shoot, k = ++h.n, round = k >> 1, t = (k + h.first) % 2, sg = t ? -1 : 1, mine = h.sides[t], theirs = h.sides[1 - t]; Object.assign(h, { team: t, kicker: mine[round % mine.length], keeper: theirs[(round + 1) % theirs.length], left: RUNUP, kicked: false, since: 0, touched: false, line: s.hw * (0.4 + 0.06 * clamp(round - h.rounds + 1, 0, 4)), sudden: round >= h.rounds }); // extra kicks come from closer and closer, and after EXTRA of them it is a draw
       const seats = [0, 0]; for (const a of s.animals) {
         const on = a.i === h.kicker || a.i === h.keeper; let x, y; if (a.i === h.kicker) { x = -sg * 75; y = 0; } else if (a.i === h.keeper) { x = sg * (s.hw - 58); y = 0; } else { const q = seats[a.team]++; x = (a.team ? 1 : -1) * (330 + (q >> 1) * 112); y = (q % 2 ? 1 : -1) * (s.hh - 46); }
         Object.assign(a, { tx: x, ty: y, look: on ? (a.i === h.kicker ? (t ? PI : 0) : t ? 0 : PI) : y > 0 ? -PI / 2 : PI / 2, on, state: 'run', left: 0, rest: 0, safe: 0, deaf: on ? 0 : 99, wind: -1, wantFor: 0, spin: 0, air: 0, buck: 0 }); if (k === 0) Object.assign(a, { x, y, vx: 0, vy: 0, face: a.look });
@@ -193,7 +193,7 @@
     const end = (s, how) => { const h = s.shoot, b = s.balls[0]; h.marks[h.team].push(false); if (how === 'saved' && b.holder !== h.keeper) s.animals[h.keeper].saves++; s.phase = 'goal'; s.wait = 1.7; s.last = { team: 1 - h.team, by: how === 'saved' ? h.keeper : -1, own: false, assist: -1, miss: how, ball: 0, y: b.y, speed: 0, golden: h.sudden }; say(s, 'miss', { a: h.kicker, keeper: h.keeper, how }); };
     /** Is it decided? Not before everybody has kicked once, and only after both teams kicked equally often, unless nobody can catch up. */
     const decided = (s) => {
-      const h = s.shoot, [p, q] = h.marks.map((m) => m.length), [x, y] = s.score, left = [max(0, h.rounds - p), max(0, h.rounds - q)]; if (min(p, q) < h.sides[0].length) return false; if (p >= h.rounds && q >= h.rounds) return p === q && x !== y; return x > y + left[1] || y > x + left[0];
+      const h = s.shoot, [p, q] = h.marks.map((m) => m.length), [x, y] = s.score, left = [max(0, h.rounds - p), max(0, h.rounds - q)]; if (min(p, q) < h.sides[0].length) return false; if (p >= h.rounds && q >= h.rounds) return p === q && (x !== y || p >= h.rounds + EXTRA); return x > y + left[1] || y > x + left[0];
     };
 
     return { prepare, solid, knock, orchard, arrive, happen, track, oval, doorway, doors, lineUp, aimEach, light, smoulder, turn, walk, allow, limits, judge, decided, from };

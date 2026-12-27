@@ -1,7 +1,7 @@
 // node barnyard-football/test.js                  rules, pumpkin, surprises, computers. Under a minute.
 // node barnyard-football/test.js balance [n] [sizes] [level]   n matches (default 700) for each team size, such as 1,2: animals and sides must be even
 // node barnyard-football/test.js same <folder>     the default game, step by step, against another copy of barnyard-football (an older version)
-// node barnyard-football/test.js browser [part]    real Chrome with phones, one browser at a time. Parts: solo teams eight lost cup
+// node barnyard-football/test.js browser [part]    real Chrome with phones, one browser at a time. Parts: see test-browser.js
 const assert = require('assert'), path = require('path'), { spawn } = require('child_process');
 const R = require('./rules.js'), AI = require('./ai.js'), { rng } = require('../shared/core.js'), E = require('./extras.js'), L = require('./extras-lobby.js'), K = R.KINDS;
 const NONE = { x: 0, y: 0, hold: false, tap: false, tackle: false }, [mode, a1, a2, a3] = process.argv.slice(2);
@@ -124,6 +124,10 @@ const modes = () => {
   { // hot: no doors; it bursts after an uncertain time, shows it, and the half it is in loses the point
     const at = []; for (let i = 0; i < 30; i++) { const s = begin(roster(2), { mods: { mode: 'hot' }, random: rng(i) }); s.animals.forEach((a, k) => place(a, -300, -100 + k * 60)); put(s, 200, 0); let t = 0, was = 0, ripe = 0; while (s.phase === 'play') { still(s, 1); t += 1 / 60; assert(s.ball.damage >= was, 'closer and closer'); was = s.ball.damage; if (s.events.some((e) => e.type === 'ripe')) ripe = t; } assert(ripe && t - ripe > 2.4, 'announced'); assert.deepEqual(s.score, [1, 0]); at.push(t); } assert(Math.min(...at) > 11 && Math.max(...at) < 25 && Math.max(...at) - Math.min(...at) > 5, 'uncertain');
     const s = begin(roster(2), { mods: { mode: 'hot' } }); put(s, s.hw - 40, 0, 900, 0); still(s, 40); assert.deepEqual(s.score, [0, 0], 'no goals'); for (const n of [2, 4, 8]) { const g = watch({ mode: 'hot' }, n, 8); assert(g.points > 5 && g.points < 18 && g.longest < 6.5 && !g.news.has('dog'), brief(g)); line('Hot Pumpkin', n, g); }
+  }
+  { // extra kicks come from closer: two goalkeepers who follow the pumpkin and two who always kick at the middle: a draw in the end
+    const s = begin(roster(1), { mods: { mode: 'shoot' } }); let n = 0; while (s.phase !== 'over') { assert(++n < 60 * 600, 'never ends'); const h = s.shoot, [b] = s.balls; R.step(s, s.animals.map((a) => (a.i === h.kicker ? { ...NONE, x: h.team ? -1 : 1, y: 0.1, tap: b.holder === a.i && h.left < 5.5 && h.left > 5.4, hold: h.left > 5.1 } : { ...NONE, y: Math.max(-1, Math.min(1, (b.y - a.y) / 30)) }))); if (s.phase === 'after') R.resume(s); }
+    assert(s.score[0] !== s.score[1] || s.shoot.marks[0].length === s.shoot.rounds + 8, 'eight extra pairs'); assert(s.shoot.line > s.hw * 0.6, 'closer and closer');
   }
   { // shoot-out: turns, everybody kicks, nobody else moves, a tap is a cheer, equal numbers of kicks decide
     for (const n of [2, 4, 6, 8]) { const g = watch({ mode: 'shoot' }, n, 12), s = g.last, [x, y] = s.shoot.marks; assert(Math.abs(x.length - y.length) <= 1 && x.length >= n / 2); assert.notEqual(s.score[0], s.score[1]); assert(g.longTime < 260); const kicks = g.events.turn, share = (g.points * 12) / kicks; assert(share > 0.3 && share < 0.8, 'goals ' + share); console.log(`Shoot-out, ${n} players: ${(kicks / 12).toFixed(1)} kicks, ${Math.round(share * 100)}% go in, ${g.t.toFixed(0)} s, at most ${g.longTime.toFixed(0)} s`); }

@@ -56,7 +56,7 @@ Everything here is off by default and chosen on the Modifications page. A normal
 - **First to 5:** no clock and no extra time, only the fifth goal ends it.
 - **Two Pumpkins:** both count, and the doors are smaller. Every goal is followed by a kick-off with both on the middle line. Nobody can take two.
 - **Hot Pumpkin:** no goals. The pumpkin gets redder, smokes and shakes, and bursts after an uncertain time. The team whose half it is on loses the point. No dog here, it would decide the point.
-- **Shoot-out:** one kicks, one defends, in turns, with everybody getting a turn. Tackle is a dive for the one at the door. The others cheer from their phones. A draw goes on in pairs.
+- **Shoot-out:** one kicks, one defends, in turns, with everybody getting a turn. Tackle is a dive for the one at the door. The others cheer from their phones. A draw goes on in pairs, each from a little closer to the door. After eight extra pairs it is a draw, so it always ends.
 - **Solo** (3 to 8): a round paddock with a small door for everybody. A goal is worth 2, letting one in costs 1, never below zero. **Against ganging up:** a door that let one in stays shut for 11 seconds, whoever let in more than the others has a smaller door, and the next pumpkin falls near them. No tractor or hay, they would drive through the sheds.
 
 **Pitches**
@@ -72,4 +72,4 @@ Everything here is off by default and chosen on the Modifications page. A normal
 - `extras.js`: all other ways to play, without a screen. `extras-ai.js`: how computers play them. `extras-art.js`: how they look. `extras-lobby.js`: the Modifications page.
 - `art.js`: all drawings, also used by the phone. `scene.js`: draws the match. `sound.js`: this game's own sounds. `game.js`: teams, matches, replay, tournament.
 - `phone.js`, `phone.css`: the screen for picking an animal and a team.
-- `test.js`: `node test.js` checks the rules and the computers; `node test.js balance` plays many more matches; `node test.js browser [solo teams eight lost cup five two hot shoot each crowd league winter orchard rules mods]` plays with real phones in Chrome (`test-browser.js`).
+- `test.js`: `node test.js` checks the rules and the computers; `node test.js balance` plays many more matches; `node test.js browser [solo teams eight lost cup five two hot shoot each crowd league winter orchard rules mods gone turns]` plays with real phones in Chrome (`test-browser.js`).

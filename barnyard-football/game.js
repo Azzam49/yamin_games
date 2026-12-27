@@ -63,13 +63,14 @@
       const head = s.score.join(' : '), key = [mode, head, news, shoot && shoot.n + s.phase].join(); if (key === shown) return; shown = key;
       party.show(all, (p) => {
         const i = cast.findIndex((x) => x.player === p), c = cast[i], mine = s.score[c.team], live = mode === 'live', kick = { id: 'kick', label: mode === 'reel' ? 'Skip' : 'Kick', hex: '#f4b53f', off: mode === 'end' }, tackle = { id: 'tackle', label: 'Tackle', hex: '#f0906a', off: !live }; let title, hint = label || 'Tap to pass, hold to shoot';
-        if (solo) title = mode === 'end' ? `${winners().includes(i) ? 'You win!' : 'Well played!'} ${plural(mine, 'point')}` : `${plural(mine, 'point')}, ${nth(1 + s.score.filter((n) => n > mine).length)} place`; else title = mode === 'end' ? `${mine > s.score[other(c.team)] ? 'Your team wins' : 'Well played!'} ${mine} : ${s.score[other(c.team)]}` : `${TEAMS[c.team].name}  ${mine} : ${s.score[other(c.team)]}`;
+        if (solo) title = mode === 'end' ? `${winners().includes(i) ? 'You win!' : 'Well played!'} ${plural(mine, 'point')}` : `${plural(mine, 'point')}, ${nth(1 + s.score.filter((n) => n > mine).length)} place`; else title = mode === 'end' ? `${tie() ? 'A draw!' : mine > s.score[other(c.team)] ? 'Your team wins' : 'Well played!'} ${mine} : ${s.score[other(c.team)]}` : `${TEAMS[c.team].name}  ${mine} : ${s.score[other(c.team)]}`;
         if (solo) hint = label || 'Guard your door, score in the others'; if (s.hot) hint = label || 'Get it onto their half!';
         if (shoot && live) { if (i === shoot.kicker) { hint = 'You kick! Hold for a hard shot'; tackle.off = true; } else if (i === shoot.keeper) { hint = 'Keep it out of the barn!'; tackle.label = 'Dive'; kick.off = true; } else { hint = `${cast[shoot.kicker].name} kicks. Tap to cheer!`; kick.label = tackle.label = 'Cheer'; } }
         return { view: 'pad', title, text: mode === 'end' ? 'Final score' : mode === 'reel' ? 'Press Skip to go on' : news || hint, stick: true, buttons: [kick, tackle] };
       });
     };
     /** Who has won: places in the cast, everybody of the best team. */
+    const tie = () => !solo && s.score[0] === s.score[1]; // only a very long shoot-out can end like this
     const winners = () => { const top = Math.max(...s.score); return cast.map((_, i) => i).filter((i) => s.score[cast[i].team] === top); };
     const tell = (text, seconds = 3) => { news = text; newsFor = seconds; };
     const read = (p) => { const { pad } = p; let tap = false, tackle = false; while (pad.pressed('kick')) tap = true; while (pad.pressed('tackle')) tackle = true; return { x: pad.x, y: pad.y, hold: pad.down('kick'), tap, tackle }; };
@@ -79,7 +80,7 @@
       if (e.type === 'announce') { const [text, sound, short] = NEWS[e.kind]; view.say(text, e.kind, 3); Sound.play(sound); tell(short, 4); } if (e.type === 'ripe') { view.say(e.hot ? 'Any moment now!' : 'It’s about to burst!', 'ripe', 1.7); if (e.hot) tell('It bursts any moment!', 4); } if (e.type === 'burst' && !e.hot) view.say('Splat! Here comes a fresh one', 'pumpkin', 1.8);
       if (e.type === 'dogtake') view.say('Catch that dog!', 'dog', 2); if (e.type === 'golden') { view.say('It’s a draw! The next goal wins', null, 3.6); Sound.play('golden'); Sound.play('creak'); tell('Next goal wins!', 999); }
       if (e.type === 'last') { view.say('Time’s up! This pumpkin still counts', 'ripe', 3.4); Sound.play('golden'); tell('The last pumpkin!', 999); }
-      if (e.type === 'turn') { const k = cast[e.a], g = cast[e.keeper]; view.say(e.sudden ? `Next goal can win! ${k.name} kicks` : `${k.name} kicks, ${g.name} defends`, 'pumpkin', 2.1); if (!k.computer) party.buzz(k.player, 60); if (!g.computer) party.buzz(g.player, 60); }
+      if (e.type === 'turn') { const k = cast[e.a], g = cast[e.keeper]; view.say(e.sudden ? `Closer now! ${k.name} kicks, ${g.name} defends` : `${k.name} kicks, ${g.name} defends`, 'pumpkin', 2.1); if (!k.computer) party.buzz(k.player, 60); if (!g.computer) party.buzz(g.player, 60); }
       if (e.type === 'cheer') Sound.voice(c.kind); if (e.type === 'open') Sound.play('creak');
       if (e.type === 'miss') { const saved = e.how === 'saved', k = cast[saved ? e.keeper : e.a]; Sound.play(saved ? 'cheer' : 'aww'); view.title({ big: saved ? 'Saved!' : e.how === 'late' ? 'Too late!' : 'Missed!', px: 130, who: { ...k }, small: k.name, note: saved ? null : e.how === 'late' ? 'You have seven seconds to kick' : null }); }
       if (e.type === 'point') { const by = cast[e.a], o = cast[e.owner]; Sound.play('door'); setTimeout(() => Sound.play('win1'), 120); view.say(by ? `${by.name} scores! ${o.name}’s door is shut for a moment` : `Oops! ${o.name}’s own door`, 'pumpkin', 2.4); if (by) { party.buzz(by.player, [120, 60, 120]); Sound.voice(by.kind); } party.buzz(o.player, 60); }
@@ -91,7 +92,7 @@
     };
     const finish = () => {
       mode = 'end'; end = Cozy.reducedMotion() ? 2.4 : 3.4; const best = winners(), w = cast[best[0]].team; if (solo) view.title({ big: best.length > 1 ? 'It’s a tie!' : `${cast[w].name} wins!`, px: 130, who: { ...cast[w] }, small: best.length > 1 ? and(best.map((i) => cast[i].name)) : plural(s.score[w], 'point') });
-      else view.title({ big: `${TEAMS[w].name} win!`, px: 140, who: { team: w }, small: `${s.score[w]} : ${s.score[other(w)]}` }); Sound.play('whistle', 3); setTimeout(() => Sound.play('win'), 700); view.cheer(); Sound.drizzle(0);
+      else if (tie()) view.title({ big: 'It’s a draw!', px: 130 }); else view.title({ big: `${TEAMS[w].name} win!`, px: 140, who: { team: w }, small: `${s.score[w]} : ${s.score[other(w)]}` }); Sound.play('whistle', 3); setTimeout(() => Sound.play('win'), 700); view.cheer(); Sound.drizzle(0);
     };
     const roll = () => { // the last moments again, slowly
       const at = film.findIndex((f) => f.events.some((e) => e.type === 'goal')); if (at < 4 || s.hot || shoot) return after(); const from = Math.max(0, at - 45), to = Math.min(film.length - 1, at + 17);
@@ -140,11 +141,11 @@
       const cup = games > 1, chosen = E.fit(options.mods), mods = chosen.rule === 'surprise' ? { ...chosen, rule: (lastRule = E.draw(chosen, Math.random, lastRule)) } : chosen, solo = mods.mode === 'each', choose = !cup && !solo && options.teams === 'choose';
       const cast = await pick({ party, players, stage, together, choose, helpers, mods, title: cup ? `Match ${game} of ${games}` : 'Who will you be?', sub: choose ? 'Pick your animal and your team on your phone' : cup && game > 1 && !solo ? 'New teams! Want another animal? Look at your phone' : 'Pick your animal on your phone', seconds: round > 1 || game > 1 ? 25 : 50 });
       const { s } = await match({ party, stage, cast, options, mods, label: cup ? `Match ${game} of ${games}` : '' }); if (solo && !cup) return { scores: s.score.slice(), body: scorers(s, cast) };
-      const w = s.score[0] > s.score[1] ? 0 : 1, line = `${TEAMS[w].name} win ${s.score[w]} : ${s.score[other(w)]}`;
-      if (!cup) { const best = cast.filter((c) => c.team === w && players.includes(c.player)).map((c) => c.player), body = scorers(s, cast); return best.length ? { order: [best], title: line, body, cheer: best.some((p) => !p.computer) } : { title: line, body, cheer: false }; }
+      const w = s.score[0] > s.score[1] ? 0 : 1, even = !solo && s.score[0] === s.score[1], line = even ? `A draw, ${s.score.join(' : ')}` : `${TEAMS[w].name} win ${s.score[w]} : ${s.score[other(w)]}`;
+      if (!cup) { const best = cast.filter((c) => (even || c.team === w) && players.includes(c.player)).map((c) => c.player), body = scorers(s, cast); return best.length ? { order: [best], title: line, body, cheer: best.some((p) => !p.computer) } : { title: line, body, cheer: false }; }
       const gained = new Map(); cast.forEach((c, i) => {
         if (!points.has(c.player.id)) return; const a = s.animals[i], place = 1 + s.score.filter((n) => n > s.score[c.team]).length, won = place === 1, n = solo ? Math.max(0, 4 - place) : (won ? 3 : 0) + a.goals + a.assists;
-        points.set(c.player.id, points.get(c.player.id) + n); gained.set(c.player.id, { n, why: solo ? `${nth(place)}, ${plural(s.score[i], 'point')}` : [won ? 'Win' : '', a.goals ? plural(a.goals, 'goal') : '', a.assists ? plural(a.assists, 'assist') : ''].filter(Boolean).join(', ') });
+        points.set(c.player.id, points.get(c.player.id) + n); gained.set(c.player.id, { n, why: solo ? `${nth(place)}, ${plural(s.score[i], 'point')}` : [won ? (even ? 'Draw' : 'Win') : '', a.goals ? plural(a.goals, 'goal') : '', a.assists ? plural(a.assists, 'assist') : ''].filter(Boolean).join(', ') });
       });
       if (game === games) return { scores: players.map((p) => points.get(p.id)), body: solo ? 'First 3 points, second 2, third 1' : 'Win 3 points, goal 1, assist 1' };
       await table({ party, stage, players, points, gained, game, games, solo });
