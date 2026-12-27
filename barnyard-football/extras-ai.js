@@ -38,7 +38,7 @@
 
     /* ----- shoot-out ----- */
     const penalty = (s, a, L, m, out, dt, random) => {
-      const h = s.shoot, [b] = s.balls, sg = h.team ? -1 : 1, g = s.animals[h.keeper]; if (m.turn !== h.n) Object.assign(m, { turn: h.n, wait: 0.5 + random() * 1.3, kick: null, held: 0, side: random() < 0.5 ? 1 : -1, react: L.react * (0.75 + random() * 0.6) + 0.03, guess: (random() - 0.5) * 2, dive: false, run: (random() - 0.5) * 150 });
+      const h = s.shoot, [b] = s.balls, sg = h.team ? -1 : 1, g = s.animals[h.keeper]; if (m.turn !== h.n) Object.assign(m, { turn: h.n, wait: 0.5 + random() * 1.3, kick: null, held: 0, side: random() < 0.5 ? 1 : -1, react: 0.33 + L.react * (0.1 + random() * 0.3), guess: (random() - 0.5) * 2, dive: false, run: (random() - 0.5) * 150 });
       if (s.phase !== 'play') return;
       if (a.i === h.kicker) {
         if (h.kicked) return; if (m.kick) return kick(a, b, m, out, dt, random); m.wait -= dt; if (b.holder !== a.i) return steer(a, out, b.x, b.y, 0.8, 20); if (m.wait > 0) return steer(a, out, sg * h.line * 0.8, m.run, 0.55, 60);
@@ -46,8 +46,8 @@
       }
       if (a.i !== h.keeper) { if (random() < dt * 0.5) out.tap = true; return; }
       const x = sg * (s.hw - 58), flying = h.kicked && b.vx * sg > 60; if (!flying) return steer(a, out, x, clamp(b.y * 0.35, -s.gh * 0.5, s.gh * 0.5), L.pace * 0.8, 40);
-      m.react -= dt; if (m.react > 0) return; const t = clamp((a.x - b.x) / (b.vx || 1), 0, 1.5), y = clamp(b.y + b.vy * t + m.guess * (1 - L.eyes) * 60, -s.gh - 10, s.gh + 10), d = y - a.y; out.x = 0; out.y = clamp(d / 24, -1, 1);
-      if (!m.dive && abs(d) > a.speed * t * 0.85 + 26 && t < (abs(d) - 20) / 740 + 0.09 / max(L.eyes, 0.3)) { m.dive = true; out.y = sign(d); out.tackle = true; } // too far to run: dive, not too early
+      m.react -= dt; if (m.react > 0) return; const t = clamp((a.x - b.x) / (b.vx || 1), 0, 1.5), y = clamp(b.y + b.vy * t + m.guess * (1.25 - L.eyes) * 60, -s.gh - 10, s.gh + 10), d = y - a.y; out.x = 0; out.y = clamp(d / 24, -1, 1);
+      if (!m.dive && abs(d) > a.speed * h.step * t * 0.85 + 26 && t < (abs(d) - 20) / 740 + 0.09 / max(L.eyes, 0.3)) { m.dive = true; out.y = sign(d); out.tackle = true; } // too far to run: dive, not too early
     };
 
     /* ----- everyone for themselves ----- */

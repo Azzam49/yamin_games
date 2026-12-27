@@ -53,9 +53,9 @@
       if (m.mode === 'hot') { s.hot = true; s.geese = []; s.brittle = 0; }
       if (m.mode === 'two') { s.gh *= 0.76; s.animals.forEach((o) => { o.speed = 338 + (o.speed - 338) * 0.5; o.grip = 11 + (o.grip - 11) * 0.5; o.hop *= 1.6; }); } // twice as many chances, so smaller doors; and twice as much running, so the quick ones are not that much quicker
       if (m.mode === 'shoot') {
-        const k = max(1, n / 2), size = 0.86; Object.assign(s, { size, hw: 665 * size, hh: 379 * size, corner: 135 * size, full: [665 * size, 379 * size], gh: 116, geese: [], brittle: 0, timed: false, surprises: false });
+        const k = max(1, n / 2), size = 0.86; Object.assign(s, { size, hw: 665 * size, hh: 379 * size, corner: 135 * size, full: [665 * size, 379 * size], gh: 122, geese: [], brittle: 0, timed: false, surprises: false });
         s.animals.forEach((o) => { o.kick = o.back ? 1.087 : 1; o.r = 29 + (o.r - 29) * 0.3; o.speed = 338 + (o.speed - 338) * 0.5; }); // with a single kick, a strong one or a big goalkeeper would be everything
-        s.shoot = { n: -1, first: s.random() < 0.5 ? 0 : 1, rounds: SHOTS[k], marks: [[], []], sides: [0, 1].map((t) => s.animals.filter((a) => a.team === t).map((a) => a.i)), kicker: -1, keeper: -1, team: 0, left: RUNUP, kicked: false, since: 0, touched: false, sudden: false };
+        s.shoot = { n: -1, step: 0.6, first: s.random() < 0.5 ? 0 : 1, rounds: SHOTS[k], marks: [[], []], sides: [0, 1].map((t) => s.animals.filter((a) => a.team === t).map((a) => a.i)), kicker: -1, keeper: -1, team: 0, left: RUNUP, kicked: false, since: 0, touched: false, sudden: false };
       }
       if (m.mode === 'each') ring(s, n);
       s.dances = m.dances; s.pitch = m.pitch; if (m.pitch === 'snow') { Object.assign(s, { drag: 0.36, rub: 9, grip: 0.5, web: 0.63, spring: 0.52 }); s.news = s.news.filter((k) => k !== 'rain'); s.animals.forEach((a) => { a.grip *= a.mass ** 0.2; if (a.web) a.speed *= 0.952; }); } // the heavy ones sink in and slip less; a duck hardly slips, but wades
@@ -162,7 +162,7 @@
 
     /* ----- shoot-out: one kicks, one defends, everybody else cheers ----- */
     const turn = (s) => {
-      const h = s.shoot, k = ++h.n, round = k >> 1, t = (k + h.first) % 2, sg = t ? -1 : 1, mine = h.sides[t], theirs = h.sides[1 - t]; Object.assign(h, { team: t, kicker: mine[round % mine.length], keeper: theirs[(round + 1) % theirs.length], left: RUNUP, kicked: false, since: 0, touched: false, line: s.hw * (0.4 + 0.06 * clamp(round - h.rounds + 1, 0, 4)), sudden: round >= h.rounds }); // extra kicks come from closer and closer, and after EXTRA of them it is a draw
+      const h = s.shoot, k = ++h.n, round = k >> 1, t = (k + h.first) % 2, sg = t ? -1 : 1, mine = h.sides[t], theirs = h.sides[1 - t]; Object.assign(h, { team: t, kicker: mine[round % mine.length], keeper: theirs[(round + 1) % theirs.length], left: RUNUP, kicked: false, since: 0, touched: false, line: s.hw * (0.2 + 0.07 * clamp(round - h.rounds + 1, 0, 4)), sudden: round >= h.rounds }); // extra kicks come from closer and closer, and after EXTRA of them it is a draw
       const seats = [0, 0]; for (const a of s.animals) {
         const on = a.i === h.kicker || a.i === h.keeper; let x, y; if (a.i === h.kicker) { x = -sg * 75; y = 0; } else if (a.i === h.keeper) { x = sg * (s.hw - 58); y = 0; } else { const q = seats[a.team]++; x = (a.team ? 1 : -1) * (330 + (q >> 1) * 112); y = (q % 2 ? 1 : -1) * (s.hh - 46); }
         Object.assign(a, { tx: x, ty: y, look: on ? (a.i === h.kicker ? (t ? PI : 0) : t ? 0 : PI) : y > 0 ? -PI / 2 : PI / 2, on, state: 'run', left: 0, rest: 0, safe: 0, deaf: on ? 0 : 99, wind: -1, wantFor: 0, spin: 0, air: 0, buck: 0 }); if (k === 0) Object.assign(a, { x, y, vx: 0, vy: 0, face: a.look });
@@ -174,7 +174,7 @@
     /** Only two of them play; a tap from anybody else is a cheer. */
     const allow = (s, inputs) => {
       const h = s.shoot, none = { x: 0, y: 0, hold: false, tap: false, tackle: false }; return s.animals.map((a, i) => {
-        const n = inputs[i] || none; if (a.i === h.kicker) return h.kicked ? none : { ...n, tackle: false }; if (a.i === h.keeper) return { ...n, tap: false, hold: false };
+        const n = inputs[i] || none; if (a.i === h.kicker) return h.kicked ? none : { ...n, tackle: false }; if (a.i === h.keeper) return { ...n, x: n.x * h.step, y: n.y * h.step, tap: false, hold: false }; // small steps on the line: a corner needs a dive
         if (n.tap || n.tackle) { if (!(a.cheer > 0.12)) { a.cheer = 0.45; say(s, 'cheer', { a: a.i }); } } return none;
       });
     };
